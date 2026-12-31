@@ -694,7 +694,7 @@ def sync_court_docs_for_property(
                     before_pop = len(popups)
                     before_pdf = len(captured_pdfs)
                     try:
-                        with page.expect_popup(timeout=7000) as pop_info:
+                        with page.expect_popup(timeout=20000) as pop_info:
                             spcfc_btn.click(timeout=6000)
                         opened_pop = pop_info.value
                         if opened_pop not in popups:
@@ -740,6 +740,7 @@ def sync_court_docs_for_property(
                                         "button:has-text('파일저장')",
                                         "input[value='파일저장']",
                                         "a:has-text('파일저장')",
+                                        "input[value='저장']",
                                         "button[title*='다운로드']",
                                         "button[aria-label*='다운로드']",
                                         "button:has-text('일괄저장')",
