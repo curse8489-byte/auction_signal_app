@@ -465,13 +465,21 @@ def sync_court_docs_for_property(
 
             def _on_resp(resp: Any) -> None:
                 try:
+                    if resp.status != 200:
+                        return
+                    url_l = (resp.url or "").lower()
                     ct = (resp.headers.get("content-type") or "").lower()
                     cd = (resp.headers.get("content-disposition") or "").lower()
+                    is_streamdocs_dl = ("/streamdocs/" in url_l) and (
+                        "attachment" in cd or "originalid=" in url_l or "filename=" in url_l
+                    )
                     if (
-                        "pdf" in ct
+                        is_streamdocs_dl
+                        or "attachment" in cd
+                        or "pdf" in ct
                         or "octet-stream" in ct
                         or ".pdf" in cd
-                        or resp.url.lower().endswith(".pdf")
+                        or url_l.endswith(".pdf")
                     ):
                         raw = resp.body()
                         if raw and len(raw) > 2000 and raw[:8].lstrip().startswith(b"%PDF-"):
@@ -740,7 +748,7 @@ def sync_court_docs_for_property(
                                         break
                                 if save_btn is not None:
                                     try:
-                                        with np.expect_download(timeout=20000) as dl_info:
+                                        with np.expect_download(timeout=18000) as dl_info:
                                             save_btn.click(timeout=5000)
                                         dl = dl_info.value
                                         dl.save_as(str(out_pdf))
@@ -748,7 +756,11 @@ def sync_court_docs_for_property(
                                             downloaded_original = True
                                             doc_results["매각물건명세서"] = {"saved": True, "reason": "대법원 StreamDocs [파일저장] 원본 PDF 저장"}
                                     except Exception:
-                                        time.sleep(2.5)
+                                        # If StreamDocs downloaded via XHR/fetch instead of navigation download, wait up to 5s for _on_resp PDF capture
+                                        for _ in range(10):
+                                            if len(captured_pdfs) > before_pdf:
+                                                break
+                                            time.sleep(0.5)
                             except Exception:
                                 pass
 
