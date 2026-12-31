@@ -5442,40 +5442,94 @@
             el.lightboxDocRawText.textContent = (res && res.reason) || '건축물대장 정보를 불러오지 못했습니다.';
             return;
           }
+          const recap = res.recap || null;
           const blds = Array.isArray(res.buildings) ? res.buildings : [];
-          if (!blds.length) {
-            el.lightboxDocRawText.textContent = res.message || '해당 필지에 등재된 건축물대장 표제부가 없습니다 (토지·나대지).';
+          const flrs = Array.isArray(res.floors) ? res.floors : [];
+          if (!blds.length && !recap) {
+            el.lightboxDocRawText.textContent = res.message || '해당 필지에 등재된 건축물대장이 없습니다 (토지·나대지).';
             return;
           }
+          const recapHtml = recap ? `
+            <div style="background:#f0f9ff;border:1.5px solid #7dd3fc;border-radius:10px;padding:12px 14px;margin-bottom:12px;">
+              <div style="font-weight:800;font-size:13.5px;color:#0369a1;margin-bottom:8px;">📋 총괄표제부 (전체 필지 합계 · ${recap.main_bld_cnt || blds.length}개 동)</div>
+              <table style="width:100%;border-collapse:collapse;font-size:12.5px;background:#fff;">
+                <tr>
+                  <th style="width:18%;background:#f8fafc;border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">대지면적</th>
+                  <td style="width:32%;border:1px solid #cbd5e1;padding:6px 8px;"><strong>${Number(recap.plat_area_m2 || 0).toLocaleString()}㎡</strong></td>
+                  <th style="width:18%;background:#f8fafc;border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">연면적 / 건축면적</th>
+                  <td style="width:32%;border:1px solid #cbd5e1;padding:6px 8px;"><strong>${Number(recap.tot_area_m2 || 0).toLocaleString()}㎡</strong> / ${Number(recap.arch_area_m2 || 0).toLocaleString()}㎡</td>
+                </tr>
+                <tr>
+                  <th style="background:#f8fafc;border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">건폐율 / 용적률</th>
+                  <td style="border:1px solid #cbd5e1;padding:6px 8px;">${recap.bc_rat || 0}% / ${recap.vl_rat || 0}%</td>
+                  <th style="background:#f8fafc;border:1px solid #cbd5e1;padding:6px 8px;text-align:left;">총 주차 / 승인일</th>
+                  <td style="border:1px solid #cbd5e1;padding:6px 8px;">${recap.tot_pkng_cnt || 0}대 · ${escapeHtml(recap.use_apr_day || '-')}</td>
+                </tr>
+              </table>
+            </div>
+          ` : '';
           const cardsHtml = blds.map((b, i) => `
             <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px 16px;margin-bottom:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1.5px solid #1e3a8a;padding-bottom:6px;">
-                <strong style="font-size:14px;color:#0f172a;">[${i + 1}] ${escapeHtml(b.bld_name || '주건축물')}</strong>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1.5px solid #1e3a8a;padding-bottom:6px;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:14px;color:#0f172a;">[${i + 1}] ${escapeHtml(b.bld_name || '주건축물')} <span style="font-size:11.5px;color:#64748b;font-weight:600;">(${escapeHtml(b.regstr_type || '표제부')})</span></strong>
                 <span style="font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;">${escapeHtml(b.main_purpose || '-')}</span>
               </div>
               <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
                 <tr>
                   <th style="width:18%;background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">주용도</th>
                   <td style="width:32%;border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.main_purpose || '-')}</td>
-                  <th style="width:18%;background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">구조</th>
-                  <td style="width:32%;border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.structure || '-')}</td>
+                  <th style="width:18%;background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">구조 / 지붕</th>
+                  <td style="width:32%;border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.structure || '-')} / ${escapeHtml(b.roof || '-')}</td>
                 </tr>
                 <tr>
-                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">층수</th>
-                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.floors || '-')}</td>
-                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">사용승인일</th>
-                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.use_apr_day || '-')}</td>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">층수 / 승강기</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.floors || '-')} · 승강기 ${Number(b.elevators || 0)}대</td>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">주차대수</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.parking || '-')}</td>
                 </tr>
                 <tr>
-                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">대지면적 / 연면적</th>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">대지 / 연면적</th>
                   <td style="border:1px solid #e2e8f0;padding:6px 8px;">${Number(b.plat_area_m2 || 0).toLocaleString()}㎡ / <strong>${Number(b.tot_area_m2 || 0).toLocaleString()}㎡</strong></td>
                   <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">건폐율 / 용적률</th>
                   <td style="border:1px solid #e2e8f0;padding:6px 8px;">${b.bc_rat || 0}% / ${b.vl_rat || 0}%</td>
                 </tr>
+                <tr>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">허가일 / 착공일</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.pms_day || '-')} / ${escapeHtml(b.stcns_day || '-')}</td>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">사용승인일</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;"><strong>${escapeHtml(b.use_apr_day || '-')}</strong></td>
+                </tr>
               </table>
             </div>
           `).join('');
-          el.lightboxDocRawText.innerHTML = cardsHtml;
+          const floorsHtml = flrs.length ? `
+            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;">
+              <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:8px;">📑 층별 현황 (${flrs.length}건)</div>
+              <table style="width:100%;border-collapse:collapse;font-size:12px;">
+                <thead>
+                  <tr style="background:#f1f5f9;">
+                    <th style="border:1px solid #e2e8f0;padding:5px 7px;text-align:left;">동</th>
+                    <th style="border:1px solid #e2e8f0;padding:5px 7px;text-align:left;">층</th>
+                    <th style="border:1px solid #e2e8f0;padding:5px 7px;text-align:left;">구조</th>
+                    <th style="border:1px solid #e2e8f0;padding:5px 7px;text-align:left;">세부 용도</th>
+                    <th style="border:1px solid #e2e8f0;padding:5px 7px;text-align:right;">면적(㎡)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${flrs.map((f) => `
+                    <tr>
+                      <td style="border:1px solid #e2e8f0;padding:5px 7px;">${escapeHtml(f.dong || '-')}</td>
+                      <td style="border:1px solid #e2e8f0;padding:5px 7px;font-weight:700;">${escapeHtml(f.floor || '-')}</td>
+                      <td style="border:1px solid #e2e8f0;padding:5px 7px;">${escapeHtml(f.structure || '-')}</td>
+                      <td style="border:1px solid #e2e8f0;padding:5px 7px;">${escapeHtml(f.purpose || '-')}</td>
+                      <td style="border:1px solid #e2e8f0;padding:5px 7px;text-align:right;font-variant-numeric:tabular-nums;">${Number(f.area_m2 || 0).toLocaleString()}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : '';
+          el.lightboxDocRawText.innerHTML = recapHtml + cardsHtml + floorsHtml;
         })
         .catch(() => {
           if (state.lightbox.open && state.lightbox.propId === targetPropId && state.lightbox.docType === '건축물대장') {
