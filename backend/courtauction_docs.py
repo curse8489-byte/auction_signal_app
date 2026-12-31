@@ -699,6 +699,7 @@ def sync_court_docs_for_property(
                         doc_results["매각물건명세서"] = {"saved": True, "reason": "원본 PDF 저장"}
                     elif len(popups) > before_pop:
                         np = popups[-1]
+                        np.on("dialog", lambda d: d.accept())
                         try:
                             np.wait_for_load_state("networkidle", timeout=10000)
                         except Exception:
@@ -713,32 +714,41 @@ def sync_court_docs_for_property(
                         except Exception:
                             pass
 
-                        # Try clicking the official [파일저장] button in ecfs.scourt.go.kr viewer to download the genuine original PDF!
+                        # Click official [파일저장] button (outer WebSquare or inside StreamDocs iframe) to capture native PDF download
                         downloaded_original = False
                         if len(captured_pdfs) == before_pdf:
                             try:
                                 save_btn = None
-                                for btn_sel in (
-                                    "button:has-text('파일저장')",
-                                    "input[value='파일저장']",
-                                    "a:has-text('파일저장')",
-                                    "button:has-text('일괄저장')",
-                                ):
-                                    loc = np.locator(btn_sel).first
-                                    if loc.count() > 0 and loc.is_visible():
-                                        save_btn = loc
+                                targets = [np] + list(np.frames)
+                                for tgt in targets:
+                                    for btn_sel in (
+                                        "button:has-text('파일저장')",
+                                        "input[value='파일저장']",
+                                        "a:has-text('파일저장')",
+                                        "button[title*='다운로드']",
+                                        "button[aria-label*='다운로드']",
+                                        "button:has-text('일괄저장')",
+                                    ):
+                                        try:
+                                            loc = tgt.locator(btn_sel).first
+                                            if loc.count() > 0 and loc.is_visible():
+                                                save_btn = loc
+                                                break
+                                        except Exception:
+                                            continue
+                                    if save_btn is not None:
                                         break
                                 if save_btn is not None:
                                     try:
-                                        with np.expect_download(timeout=12000) as dl_info:
-                                            save_btn.click(timeout=4000)
+                                        with np.expect_download(timeout=20000) as dl_info:
+                                            save_btn.click(timeout=5000)
                                         dl = dl_info.value
                                         dl.save_as(str(out_pdf))
                                         if out_pdf.exists() and out_pdf.stat().st_size > 2000 and out_pdf.read_bytes()[:8].lstrip().startswith(b"%PDF-"):
                                             downloaded_original = True
-                                            doc_results["매각물건명세서"] = {"saved": True, "reason": "대법원 전자기록 뷰어 [파일저장] 원본 PDF 저장"}
+                                            doc_results["매각물건명세서"] = {"saved": True, "reason": "대법원 StreamDocs [파일저장] 원본 PDF 저장"}
                                     except Exception:
-                                        time.sleep(2.0)
+                                        time.sleep(2.5)
                             except Exception:
                                 pass
 
