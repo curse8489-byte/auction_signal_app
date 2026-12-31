@@ -112,10 +112,23 @@ def test_phase2_auth_encryption_and_postgres_readiness() -> None:
     assert "CREATE TABLE IF NOT EXISTS properties" in schema_sql
 
 
+def test_phase3_billing_plans_and_checkout() -> None:
+    client = TestClient(app)
+    r_plans = client.get("/api/billing/plans")
+    assert r_plans.status_code == 200
+    plans = r_plans.json().get("plans") or []
+    assert len(plans) == 3
+
+    # Unauthenticated checkout must return 401
+    r_unauth = client.post("/api/billing/checkout", json={"plan_code": "pro_monthly", "provider": "portone"})
+    assert r_unauth.status_code == 401
+
+
 if __name__ == "__main__":
     test_secret_redaction()
     test_security_headers_and_request_tracing()
     test_system_integrity_and_logs()
     test_migrated_routers_still_work()
     test_phase2_auth_encryption_and_postgres_readiness()
-    print("ALL COMMERCIAL READINESS PHASE-1 & PHASE-2 TESTS PASSED!")
+    test_phase3_billing_plans_and_checkout()
+    print("ALL COMMERCIAL READINESS PHASE-1, 2 & 3 TESTS PASSED!")

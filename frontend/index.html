@@ -58,6 +58,9 @@
       </div>
 
       <div class="topbar-actions topbar-actions-compact">
+        <button id="btnOpenAuthModal" class="btn btn-outline btn-sm" type="button" title="회원 로그인 · 회원가입 · 구독 플랜 확인" style="white-space:nowrap;">
+          <span id="authBtnLabel">👤 로그인</span>
+        </button>
         <button id="btnToggleAdminTray" class="btn-admin-tray-toggle" type="button" aria-expanded="false" title="데이터 수집 · 투입함 스캔 · 무료 API 설정 열기/닫기">
           <span id="adminTrayAutoDot" class="autowatch-dot" aria-hidden="true"></span>
           <span>⚙ 수집·설정</span>
@@ -1103,6 +1106,40 @@
   </div>
 
   <!-- Toast Container -->
+  <!-- Lightweight Commercial Auth & Plan Modal -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card" style="max-width:420px;width:92%;">
+      <div class="modal-header">
+        <h2 id="authModalTitle" class="modal-title">👤 회원 로그인 / 구독 플랜</h2>
+        <button id="btnCloseAuthModal" class="btn-icon" type="button" aria-label="닫기">×</button>
+      </div>
+      <div class="modal-body" style="padding:16px 18px;">
+        <div id="authLoggedInBox" class="hidden" style="margin-bottom:14px;padding:12px;border-radius:10px;background:#f0fdf4;border:1px solid #86efac;">
+          <div style="font-weight:800;color:#065f46;" id="authUserGreeting">로그인됨</div>
+          <div style="font-size:12px;color:#047857;margin-top:4px;" id="authUserPlanInfo">플랜: 무료 기본</div>
+          <button id="btnAuthLogout" type="button" class="btn btn-outline btn-sm" style="margin-top:10px;">로그아웃</button>
+        </div>
+
+        <form id="authForm" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="tabAuthLogin" class="btn btn-primary btn-sm" style="flex:1;">로그인</button>
+            <button type="button" id="tabAuthRegister" class="btn btn-outline btn-sm" style="flex:1;">회원가입</button>
+          </div>
+          <input type="email" id="authEmailInput" required placeholder="이메일 주소" style="padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;" />
+          <input type="password" id="authPasswordInput" required minlength="8" placeholder="비밀번호 (8자 이상)" style="padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;" />
+          <input type="text" id="authNameInput" class="hidden" placeholder="닉네임 (선택)" style="padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:13px;" />
+          <div id="authErrorMsg" style="font-size:12px;color:#b91c1c;min-height:16px;"></div>
+          <button type="submit" id="btnAuthSubmit" class="btn btn-primary">로그인하기</button>
+        </form>
+
+        <div id="billingPlansBox" style="margin-top:14px;padding-top:12px;border-top:1px dashed #cbd5e1;font-size:12px;color:#334155;">
+          <div style="font-weight:800;margin-bottom:6px;">💳 상용 구독 요금제 (포트원·토스 연동 준비 완료)</div>
+          <div id="billingPlansList" style="display:flex;flex-direction:column;gap:6px;">불러오는 중...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
@@ -1113,6 +1150,6 @@
   <script src="/static/missgo_map.js?v=madang33"></script>
   <script src="/static/saju_land.js?v=madang44"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-  <script src="/static/app.js?v=madang55"></script>
+  <script src="/static/app.js?v=madang56"></script>
 </body>
 </html>

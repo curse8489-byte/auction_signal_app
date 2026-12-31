@@ -9355,6 +9355,125 @@
     }
   }
 
+  function initAuthAndBillingUI() {
+    const modal = document.getElementById('authModal');
+    const btnOpen = document.getElementById('btnOpenAuthModal');
+    const btnClose = document.getElementById('btnCloseAuthModal');
+    const btnLabel = document.getElementById('authBtnLabel');
+    const form = document.getElementById('authForm');
+    const tabLogin = document.getElementById('tabAuthLogin');
+    const tabReg = document.getElementById('tabAuthRegister');
+    const emailEl = document.getElementById('authEmailInput');
+    const passEl = document.getElementById('authPasswordInput');
+    const nameEl = document.getElementById('authNameInput');
+    const errEl = document.getElementById('authErrorMsg');
+    const submitBtn = document.getElementById('btnAuthSubmit');
+    const loggedBox = document.getElementById('authLoggedInBox');
+    const greetEl = document.getElementById('authUserGreeting');
+    const planInfoEl = document.getElementById('authUserPlanInfo');
+    const logoutBtn = document.getElementById('btnAuthLogout');
+    const plansListEl = document.getElementById('billingPlansList');
+    if (!modal || !btnOpen || !form) return;
+
+    let authMode = 'login';
+    const setMode = (m) => {
+      authMode = m;
+      if (tabLogin) tabLogin.className = m === 'login' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      if (tabReg) tabReg.className = m === 'register' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      if (nameEl) nameEl.classList.toggle('hidden', m !== 'register');
+      if (submitBtn) submitBtn.textContent = m === 'register' ? '회원가입하기' : '로그인하기';
+      if (errEl) errEl.textContent = '';
+    };
+
+    const renderUser = (user) => {
+      if (user && user.email) {
+        if (btnLabel) btnLabel.textContent = `👤 ${user.display_name || user.email.split('@')[0]}`;
+        if (loggedBox) loggedBox.classList.remove('hidden');
+        if (form) form.classList.add('hidden');
+        if (greetEl) greetEl.textContent = `${user.display_name || user.email}님 환영합니다`;
+        if (planInfoEl) planInfoEl.textContent = `이메일: ${user.email} · 현재 플랜: ${String(user.plan || 'free').toUpperCase()}`;
+      } else {
+        if (btnLabel) btnLabel.textContent = '👤 로그인';
+        if (loggedBox) loggedBox.classList.add('hidden');
+        if (form) form.classList.remove('hidden');
+      }
+    };
+
+    const loadCurrentUser = async () => {
+      const tok = localStorage.getItem('auction_auth_token') || '';
+      if (!tok) { renderUser(null); return; }
+      try {
+        const res = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${tok}` } });
+        if (!res.ok) { localStorage.removeItem('auction_auth_token'); renderUser(null); return; }
+        const data = await res.json();
+        renderUser(data && data.user);
+      } catch {
+        renderUser(null);
+      }
+    };
+
+    const loadPlans = async () => {
+      if (!plansListEl) return;
+      try {
+        const res = await apiFetch('/api/billing/plans');
+        const plans = (res && res.plans) || [];
+        plansListEl.innerHTML = plans.map((p) => (
+          `<div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">` +
+            `<div style="display:flex;justify-content:space-between;font-weight:700;color:#0f172a;">` +
+              `<span>${escapeHtml(p.name)}</span>` +
+              `<span>${p.price_krw ? `${Number(p.price_krw).toLocaleString()}원` : '무료'}</span>` +
+            `</div>` +
+            `<div style="font-size:11px;color:#475569;margin-top:3px;">${(p.features || []).map(escapeHtml).join(' · ')}</div>` +
+          `</div>`
+        )).join('');
+      } catch {
+        plansListEl.textContent = '요금제 정보를 불러오지 못했습니다.';
+      }
+    };
+
+    btnOpen.addEventListener('click', () => {
+      modal.classList.remove('hidden');
+      loadCurrentUser();
+      loadPlans();
+    });
+    if (btnClose) btnClose.addEventListener('click', () => modal.classList.add('hidden'));
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+    if (tabLogin) tabLogin.addEventListener('click', () => setMode('login'));
+    if (tabReg) tabReg.addEventListener('click', () => setMode('register'));
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        localStorage.removeItem('auction_auth_token');
+        renderUser(null);
+        showToast('로그아웃되었습니다.', 'info');
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (errEl) errEl.textContent = '';
+      const endpoint = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const body = authMode === 'register'
+        ? { email: emailEl.value.trim(), password: passEl.value, display_name: (nameEl && nameEl.value.trim()) || '' }
+        : { email: emailEl.value.trim(), password: passEl.value };
+      try {
+        const res = await apiFetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (res && res.access_token) {
+          localStorage.setItem('auction_auth_token', res.access_token);
+          renderUser(res.user);
+          showToast(authMode === 'register' ? '회원가입 및 로그인 완료!' : '로그인되었습니다!', 'success');
+        }
+      } catch (err) {
+        if (errEl) errEl.textContent = err.message || '인증에 실패했습니다.';
+      }
+    });
+
+    loadCurrentUser();
+  }
+
   /* ------------------------------------------------------------------------
      Init
      ------------------------------------------------------------------------ */
@@ -9362,6 +9481,7 @@
   async function init() {
     applyRightsTooltips();
     bindEvents();
+    initAuthAndBillingUI();
     try {
       const mcfg = await apiFetch('/api/map/config');
       state.vworldKey = (mcfg && mcfg.vworld_key) || '';

@@ -442,7 +442,7 @@ def sync_court_docs_for_property(
         with sync_playwright() as p:
             launch_kwargs: dict[str, Any] = {
                 "headless": True,
-                "args": ["--no-sandbox", "--disable-gpu"],
+                "args": ["--no-sandbox", "--disable-gpu", "--disable-popup-blocking"],
             }
             if chrome_exe:
                 launch_kwargs["executable_path"] = chrome_exe
@@ -693,13 +693,20 @@ def sync_court_docs_for_property(
                 if spcfc_btn is not None:
                     before_pop = len(popups)
                     before_pdf = len(captured_pdfs)
-                    spcfc_btn.click(timeout=6000)
-                    # Wait up to 6s for popup or PDF response
-                    for _ in range(12):
-                        if len(captured_pdfs) > before_pdf or len(popups) > before_pop:
-                            break
-                        time.sleep(0.5)
-                    time.sleep(2.5)
+                    try:
+                        with page.expect_popup(timeout=7000) as pop_info:
+                            spcfc_btn.click(timeout=6000)
+                        opened_pop = pop_info.value
+                        if opened_pop not in popups:
+                            opened_pop.on("response", _on_resp)
+                            popups.append(opened_pop)
+                    except Exception:
+                        # Fallback wait if popup opened asynchronously or PDF streamed directly
+                        for _ in range(10):
+                            if len(captured_pdfs) > before_pdf or len(popups) > before_pop:
+                                break
+                            time.sleep(0.5)
+                    time.sleep(2.0)
                     out_pdf = case_dir / "매각물건명세서.pdf"
 
                     if len(captured_pdfs) > before_pdf:

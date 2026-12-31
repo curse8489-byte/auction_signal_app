@@ -155,6 +155,23 @@ async def lifespan(_app: FastAPI):
             if _boot_stop.wait(720.0):
                 break
 
+    def _prewarm_hot_caches() -> None:
+        try:
+            time.sleep(1.5)
+            api_stats()
+            api_redev_zones(
+                region=None,
+                sigungu=None,
+                emd=None,
+                source=None,
+                project_type=None,
+                stage=None,
+                only_with_items=False,
+            )
+        except Exception:
+            pass
+
+    threading.Thread(target=_prewarm_hot_caches, name="prewarm-hot-caches", daemon=True).start()
     threading.Thread(target=_boot_auto_workers, name="v38-auto-workers-boot", daemon=True).start()
     try:
         yield
@@ -269,6 +286,7 @@ from backend.core.logging_config import setup_commercial_logging
 from backend.core.middleware import register_commercial_guards
 from backend.routers.ai_qa import router as ai_qa_router
 from backend.routers.auth import router as auth_router
+from backend.routers.billing import router as billing_router
 from backend.routers.enrichment import router as enrichment_router, set_sync_busy_checker
 from backend.routers.system import router as system_router
 
@@ -277,6 +295,7 @@ register_commercial_guards(app)
 set_sync_busy_checker(lambda: bool(_SYNC_STATE.get("running")))
 app.include_router(system_router)
 app.include_router(auth_router)
+app.include_router(billing_router)
 app.include_router(ai_qa_router)
 app.include_router(enrichment_router)
 
