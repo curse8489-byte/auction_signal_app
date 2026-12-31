@@ -2274,6 +2274,9 @@ def search_properties(
     safety_mode: str | None = None,
     sort_by: str = "grade_price",
     lean: bool = False,
+    limit: int | None = None,
+    offset: int = 0,
+    total_out: dict[str, int] | None = None,
     db_path: str | Path | None = None,
 ) -> list[dict[str, Any]]:
     """Fast multi-condition cross-filtered query over indexed properties table."""
@@ -2647,12 +2650,23 @@ def search_properties(
             )
 
         select_cols = _LEAN_SELECT_COLS if lean else "*"
-        sql = f"SELECT {select_cols} FROM properties"
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += f" ORDER BY {order_sql}"
+        where_sql = (" WHERE " + " AND ".join(clauses)) if clauses else ""
 
-        rows = conn.execute(sql, params).fetchall()
+        use_sql_paging = (
+            limit is not None
+            and limit > 0
+            and not (near_lat is not None and near_lng is not None and near_radius_km is not None and near_radius_km > 0)
+        )
+        if use_sql_paging:
+            if total_out is not None:
+                cnt_row = conn.execute(f"SELECT COUNT(*) FROM properties{where_sql}", params).fetchone()
+                total_out["total"] = int((cnt_row[0] if cnt_row else 0) or 0)
+            sql = f"SELECT {select_cols} FROM properties{where_sql} ORDER BY {order_sql} LIMIT ? OFFSET ?"
+            rows = conn.execute(sql, [*params, int(limit), max(0, int(offset))]).fetchall()
+        else:
+            sql = f"SELECT {select_cols} FROM properties{where_sql} ORDER BY {order_sql}"
+            rows = conn.execute(sql, params).fetchall()
+
         if lean:
             results = [_deserialize_lean_row(r, include_portal_links=False) for r in rows if r is not None]
         else:

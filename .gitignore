@@ -23,6 +23,9 @@ data/law_cache/
 구역경계_투입함/
 _backup_*/
 
+# Runtime logs
+logs/
+
 # Python / OS / IDE artifacts
 __pycache__/
 *.pyc

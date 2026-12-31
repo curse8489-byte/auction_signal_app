@@ -128,7 +128,7 @@
     properties: [],
     totalCount: 0,
     totalPages: 1,
-    pageSize: 40,
+    pageSize: 20,
     currentPage: 1,
     lastFunnel: null,
     lastEffectiveFilters: null,
@@ -1379,7 +1379,7 @@
     }
 
     const useServerPaging = (reqTab !== 'map');
-    const pageSize = state.pageSize || 40;
+    const pageSize = state.pageSize || 20;
     const reqPage = options.keepPage ? (state.currentPage || 1) : 1;
     if (!options.keepPage) {
       state.currentPage = 1;
@@ -2548,7 +2548,7 @@
       return;
     }
 
-    const pageSize = state.pageSize || 40;
+    const pageSize = state.pageSize || 20;
     const totalCount = Number(state.totalCount || state.properties.length);
     const totalPages = Math.max(1, Number(state.totalPages || Math.ceil(totalCount / pageSize)));
     state.currentPage = Math.max(1, Math.min(totalPages, state.currentPage || 1));

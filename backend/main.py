@@ -264,6 +264,20 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return response
 
+# Commercial Phase-1 Architecture: Structured Logging, Security Guards & Domain Routers
+from backend.core.logging_config import setup_commercial_logging
+from backend.core.middleware import register_commercial_guards
+from backend.routers.ai_qa import router as ai_qa_router
+from backend.routers.enrichment import router as enrichment_router, set_sync_busy_checker
+from backend.routers.system import router as system_router
+
+setup_commercial_logging()
+register_commercial_guards(app)
+set_sync_busy_checker(lambda: bool(_SYNC_STATE.get("running")))
+app.include_router(system_router)
+app.include_router(ai_qa_router)
+app.include_router(enrichment_router)
+
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 app.mount("/media/photos", StaticFiles(directory=str(PHOTOS_DIR)), name="media_photos")
 app.mount("/media/docs", StaticFiles(directory=str(DOCS_DIR)), name="media_docs")
@@ -1001,7 +1015,17 @@ def api_list_properties(
                 "nearby_count": len(items),
             }
 
+    sql_total_box: dict[str, int] = {}
+    used_sql_paging = False
     if vworld_geo_info is None:
+        can_sql_page = (
+            page is not None
+            and page_size is not None
+            and page_size > 0
+            and not eff_keywords_or
+            and not permit_blueprint
+            and not eff_location_keywords
+        )
         items = search_properties(
             grades=grade_list,
             max_price=eff_max_price,
@@ -1049,7 +1073,12 @@ def api_list_properties(
             safety_mode=eff_safety_mode,
             sort_by=sort_by,
             lean=use_lean,
+            limit=page_size if can_sql_page else None,
+            offset=max(0, ((page or 1) - 1) * (page_size or 20)) if can_sql_page else 0,
+            total_out=sql_total_box if can_sql_page else None,
         )
+        if can_sql_page and "total" in sql_total_box:
+            used_sql_paging = True
         # If exact sub-region/dong search found 0 items, call VWorld Search API to resolve coordinates & show honest nearby fallback!
         if len(items) == 0 and eff_location_keywords and vworld_key_search:
             reg_hints = eff_region if isinstance(eff_region, list) else ([eff_region] if eff_region else [])
@@ -1161,7 +1190,7 @@ def api_list_properties(
         except Exception:
             pass
 
-    total_count = len(items)
+    total_count = sql_total_box["total"] if used_sql_paging else len(items)
     need_funnel = (
         total_count < 10
         or bool(eff_road_status)
@@ -1232,7 +1261,10 @@ def api_list_properties(
     eff_page = page or 1
     eff_page_size = page_size or total_count or 1
     total_pages = max(1, (total_count + eff_page_size - 1) // eff_page_size) if page_size else 1
-    if page is not None and page_size is not None:
+    if used_sql_paging:
+        eff_page = min(eff_page, total_pages)
+        out_items = items
+    elif page is not None and page_size is not None:
         eff_page = min(eff_page, total_pages)
         start_i = (eff_page - 1) * page_size
         out_items = items[start_i : start_i + page_size]
@@ -1907,39 +1939,7 @@ def api_get_property_road_audit(prop_id: int, refresh: bool = Query(default=Fals
     return {"ok": bool(audit.get("ok")), "audit": audit, "property": updated_prop}
 
 
-@app.post("/api/properties/{prop_id}/ai-report")
-def api_generate_ai_report(prop_id: int) -> dict[str, Any]:
-    prop = get_property(prop_id)
-    if not prop:
-        raise HTTPException(status_code=404, detail=f"물건(ID={prop_id})을 찾을 수 없습니다.")
-    if str(prop.get("case_number") or "").startswith("온비드-"):
-        onbid_key = _get_effective_key("onbid_api_key", "ONBID_API_KEY") or _get_effective_key("data_go_kr_key", "DATA_GO_KR_KEY")
-        if onbid_key:
-            prop = fetch_onbid_detail_and_attach(prop, onbid_key)
-
-    vworld_key = _get_effective_key("vworld_api_key", "VWORLD_API_KEY")
-    road_audit: dict[str, Any] | None = None
-    if vworld_key and str(prop.get("property_type") or "") in ("임야", "토지", "농지"):
-        try:
-            from backend.land_road_verifier import audit_land_road_legality
-
-            road_audit = audit_land_road_legality(prop, vworld_key)
-            if road_audit.get("ok") and road_audit.get("verdict") in ("DE_FACTO_BLIND_LAND", "PRIVATE_ROAD_WARNING"):
-                merged = dict(prop)
-                merged["road_status"] = str(road_audit.get("recommended_road_status") or "현황도로(사유지 주의)")
-                re_an = analyze_property_text(
-                    str(merged.get("raw_text") or ""),
-                    metadata={**merged, "road_legal_audit": road_audit},
-                    use_gemini=False,
-                )
-                merged.update(re_an)
-                prop = upsert_property(merged) or merged
-        except Exception:
-            road_audit = None
-
-    res = generate_ai_report(prop, vworld_key=vworld_key, road_audit=road_audit)
-    res["property"] = prop
-    return res
+# (Migrated to backend/routers/ai_qa.py: POST /api/properties/{prop_id}/ai-report)
 
 
 @app.post("/api/onbid/sync")
@@ -3025,44 +3025,7 @@ def api_property_deep_parcel_intel(prop_id: int, refresh: bool = Query(default=F
     return intel
 
 
-@app.post("/api/properties/{prop_id}/deep-ai-report")
-def api_property_deep_ai_report(prop_id: int) -> dict[str, Any]:
-    """Generate multidimensional AI legal+road+land-use+ownership+permit+profit report using live free AI keys."""
-    from backend.parcel_intel import analyze_parcel_intel, compute_usage_permit_matrix, generate_multidimensional_ai_report
-
-    prop = get_property(prop_id)
-    if not prop:
-        raise HTTPException(status_code=404, detail="물건을 찾을 수 없습니다.")
-    vworld_key = _get_effective_key("vworld_api_key", "VWORLD_API_KEY")
-    intel = analyze_parcel_intel(prop, vworld_key=vworld_key)
-    intel["usage_matrix"] = compute_usage_permit_matrix(prop, intel)
-    report_res = generate_multidimensional_ai_report(prop, intel, vworld_key=vworld_key)
-    report_res["parcel_intel"] = intel
-    return report_res
-
-
-class PropertyAskRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=600)
-    history: list[dict[str, str]] = Field(default_factory=list)
-
-
-@app.post("/api/properties/{prop_id}/ask-ai")
-async def api_property_ask_ai(prop_id: int, payload: PropertyAskRequest) -> dict[str, Any]:
-    """Interactive contextual Q&A about a specific property (permits, max profit, traps, bidding)."""
-    from backend.parcel_intel import answer_property_question
-
-    prop = get_property(prop_id)
-    if not prop:
-        raise HTTPException(status_code=404, detail="물건을 찾을 수 없습니다.")
-    vworld_key = _get_effective_key("vworld_api_key", "VWORLD_API_KEY")
-    return await asyncio.to_thread(
-        answer_property_question,
-        prop,
-        payload.question,
-        None,
-        payload.history,
-        vworld_key=vworld_key,
-    )
+# (Migrated to backend/routers/ai_qa.py: /deep-ai-report, /ask-ai)
 
 
 @app.get("/api/map/cadastral-ownership")
@@ -3079,43 +3042,7 @@ def api_map_cadastral_ownership(
     return get_cadastral_ownership_geojson(lat, lng, subject_pnu=pnu, vworld_key=vworld_key, force_refresh=refresh)
 
 
-@app.get("/api/enricher/status")
-def api_enricher_status() -> dict[str, Any]:
-    from backend.bg_enricher import get_bg_enricher_status
-
-    return get_bg_enricher_status()
-
-
-@app.post("/api/enricher/start")
-def api_enricher_start(
-    batch_size: int = Query(default=40, ge=1, le=500),
-    delay_sec: float = Query(default=3.5, ge=1.5, le=15.0),
-    region: str = Query(default=""),
-) -> dict[str, Any]:
-    from backend.bg_enricher import start_bg_enricher
-
-    try:
-        set_setting("auto_enrich_enabled", "1")
-    except Exception:
-        pass
-    return start_bg_enricher(
-        batch_size=batch_size,
-        delay_sec=delay_sec,
-        continuous=True,
-        region=region,
-        busy_check_fn=lambda: bool(_SYNC_STATE.get("running")),
-    )
-
-
-@app.post("/api/enricher/stop")
-def api_enricher_stop() -> dict[str, Any]:
-    from backend.bg_enricher import stop_bg_enricher
-
-    try:
-        set_setting("auto_enrich_enabled", "0")
-    except Exception:
-        pass
-    return stop_bg_enricher()
+# (Migrated to backend/routers/enrichment.py: /api/enricher/status, /start, /stop)
 
 
 if __name__ == "__main__":
