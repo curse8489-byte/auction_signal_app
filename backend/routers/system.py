@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from backend.core.db_adapter import get_db_status
 from backend.core.logging_config import LOGS_DIR
 from backend.database import _REAL_ESTATE_ONLY_SQL, _active_status_sql, _connect
 
@@ -88,6 +89,7 @@ def api_system_integrity() -> dict[str, Any]:
         "zero_price_anomalies": zero_price_re,
         "active_with_docs": with_docs,
         "grades": grades,
+        "database": get_db_status(),
         "logging": {
             "logs_dir": str(LOGS_DIR),
             "error_log_exists": err_log_path.exists(),
