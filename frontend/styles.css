@@ -10964,3 +10964,57 @@ body {
   outline: none;
   border-color: #2563eb;
 }
+
+/* Cross-Platform PDF.js Canvas Viewer (PC + iOS + Android) */
+.pdf-canvas-wrap {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  background: #334155;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  border-radius: 10px;
+}
+
+.pdf-canvas-wrap.hidden {
+  display: none !important;
+}
+
+.pdf-canvas-page {
+  position: relative;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.35);
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.pdf-canvas-page canvas {
+  display: block;
+  max-width: 100%;
+  height: auto !important;
+}
+
+.pdf-canvas-badge {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.pdf-canvas-loading,
+.pdf-canvas-more {
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 20px 14px;
+  text-align: center;
+}

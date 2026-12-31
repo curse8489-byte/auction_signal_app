@@ -400,6 +400,7 @@
     btnLightboxDocDownload: document.getElementById('btnLightboxDocDownload'),
     btnLightboxDocUpload: document.getElementById('btnLightboxDocUpload'),
     lightboxDocBody: document.getElementById('lightboxDocBody'),
+    lightboxPdfCanvasWrap: document.getElementById('lightboxPdfCanvasWrap'),
     lightboxPdfFrame: document.getElementById('lightboxPdfFrame'),
     lightboxDocEmpty: document.getElementById('lightboxDocEmpty'),
     lightboxDocDropzone: document.getElementById('lightboxDocDropzone'),
@@ -4797,6 +4798,10 @@
     const catSlot = document.getElementById('lightboxCategoryTabsSlot');
     if (catSlot) catSlot.innerHTML = '';
     el.lightboxPdfFrame.src = 'about:blank';
+    if (el.lightboxPdfCanvasWrap) {
+      el.lightboxPdfCanvasWrap.innerHTML = '';
+      el.lightboxPdfCanvasWrap.classList.add('hidden');
+    }
     el.photoLightbox.classList.add('hidden');
     document.body.style.overflow = '';
   }
@@ -5086,17 +5091,119 @@
       el.btnLightboxDocDownload.setAttribute('download', activeDoc.filename || `${docType}.pdf`);
       el.btnLightboxDocDownload.classList.remove('hidden');
 
+      const rawDocUrl = String(activeDoc.url || '').trim();
+      let safeDocUrl = rawDocUrl;
+      try {
+        safeDocUrl = encodeURI(decodeURI(rawDocUrl));
+      } catch {
+        safeDocUrl = encodeURI(rawDocUrl);
+      }
+      const cacheVer = encodeURIComponent(String(activeDoc.uploaded_at || Date.now()));
+      const bustUrl = safeDocUrl
+        ? `${safeDocUrl}${safeDocUrl.includes('?') ? '&' : '?'}v=${cacheVer}`
+        : '';
+
+      el.btnLightboxDocNewTab.href = safeDocUrl || '#';
+      el.btnLightboxDocDownload.href = safeDocUrl || '#';
+      el.btnLightboxDocDownload.setAttribute('download', activeDoc.filename || `${docType}.pdf`);
+
       const isPdf = String(activeDoc.url || activeDoc.filename || '').toLowerCase().endsWith('.pdf');
       const embedUrl = isPdf
-        ? `${activeDoc.url}#toolbar=1&navpanes=0&view=FitH`
-        : activeDoc.url;
+        ? `${bustUrl}#toolbar=1&navpanes=0&view=FitH`
+        : bustUrl;
 
-      el.lightboxPdfFrame.title = activeDoc.filename || docType;
-      if (el.lightboxPdfFrame.getAttribute('src') !== embedUrl) {
-        el.lightboxPdfFrame.setAttribute('src', embedUrl);
-      }
-      el.lightboxPdfFrame.classList.remove('hidden');
       el.lightboxDocEmpty.classList.add('hidden');
+
+      const showIframeFallback = () => {
+        if (el.lightboxPdfCanvasWrap) {
+          el.lightboxPdfCanvasWrap.innerHTML = '';
+          el.lightboxPdfCanvasWrap.classList.add('hidden');
+        }
+        el.lightboxPdfFrame.title = activeDoc.filename || docType;
+        el.lightboxPdfFrame.setAttribute('src', 'about:blank');
+        setTimeout(() => {
+          el.lightboxPdfFrame.setAttribute('src', embedUrl);
+        }, 0);
+        el.lightboxPdfFrame.classList.remove('hidden');
+      };
+
+      // Use Mozilla PDF.js canvas renderer for 100% PC + iOS/Android compatibility (with Korean CMap!)
+      if (isPdf && el.lightboxPdfCanvasWrap && typeof window.pdfjsLib !== 'undefined') {
+        const renderSeq = (state._pdfRenderSeq = (state._pdfRenderSeq || 0) + 1);
+        el.lightboxPdfFrame.setAttribute('src', 'about:blank');
+        el.lightboxPdfFrame.classList.add('hidden');
+        el.lightboxPdfCanvasWrap.classList.remove('hidden');
+        el.lightboxPdfCanvasWrap.innerHTML = '<div class="pdf-canvas-loading">📄 PDF 문서를 불러오는 중입니다...</div>';
+
+        try {
+          if (window.pdfjsLib.GlobalWorkerOptions && !window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+              'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          }
+          const loadingTask = window.pdfjsLib.getDocument({
+            url: bustUrl,
+            cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+            cMapPacked: true,
+          });
+          loadingTask.promise
+            .then(async (pdfDoc) => {
+              if (renderSeq !== state._pdfRenderSeq || !el.lightboxPdfCanvasWrap) return;
+              const numPages = pdfDoc.numPages || 0;
+              if (!numPages) {
+                showIframeFallback();
+                return;
+              }
+              el.lightboxPdfCanvasWrap.innerHTML = '';
+              const maxPages = Math.min(numPages, 30);
+              const wrapWidth = Math.max(300, Math.min(920, (el.lightboxPdfCanvasWrap.clientWidth || 780) - 28));
+              const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+              for (let pageNo = 1; pageNo <= maxPages; pageNo += 1) {
+                if (renderSeq !== state._pdfRenderSeq) return;
+                const page = await pdfDoc.getPage(pageNo);
+                const baseVp = page.getViewport({ scale: 1.0 });
+                const fitScale = wrapWidth / (baseVp.width || 600);
+                const vp = page.getViewport({ scale: fitScale * dpr });
+
+                const pageCard = document.createElement('div');
+                pageCard.className = 'pdf-canvas-page';
+                const badge = document.createElement('div');
+                badge.className = 'pdf-canvas-badge';
+                badge.textContent = `${pageNo} / ${numPages} 쪽`;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.floor(vp.width);
+                canvas.height = Math.floor(vp.height);
+                canvas.style.width = `${Math.floor(vp.width / dpr)}px`;
+                canvas.style.height = `${Math.floor(vp.height / dpr)}px`;
+
+                pageCard.appendChild(badge);
+                pageCard.appendChild(canvas);
+                el.lightboxPdfCanvasWrap.appendChild(pageCard);
+
+                const ctx2d = canvas.getContext('2d');
+                if (ctx2d) {
+                  await page.render({ canvasContext: ctx2d, viewport: vp }).promise;
+                }
+              }
+              if (numPages > maxPages) {
+                const moreNote = document.createElement('div');
+                moreNote.className = 'pdf-canvas-more';
+                moreNote.innerHTML = `총 ${numPages}쪽 중 ${maxPages}쪽까지 표시했습니다. 전체 페이지는 상단 <strong>새창 열기</strong> 또는 <strong>다운로드</strong>로 확인하세요.`;
+                el.lightboxPdfCanvasWrap.appendChild(moreNote);
+              }
+            })
+            .catch(() => {
+              if (renderSeq !== state._pdfRenderSeq) return;
+              showIframeFallback();
+            });
+        } catch {
+          showIframeFallback();
+        }
+        return;
+      }
+
+      showIframeFallback();
       return;
     }
 
@@ -5108,6 +5215,10 @@
     el.btnLightboxDocDownload.classList.add('hidden');
     el.lightboxPdfFrame.setAttribute('src', 'about:blank');
     el.lightboxPdfFrame.classList.add('hidden');
+    if (el.lightboxPdfCanvasWrap) {
+      el.lightboxPdfCanvasWrap.innerHTML = '';
+      el.lightboxPdfCanvasWrap.classList.add('hidden');
+    }
     el.lightboxDocEmpty.classList.remove('hidden');
 
     el.lightboxDocEmptyTitle.textContent = `${docType} PDF가 아직 등록되지 않았습니다`;
