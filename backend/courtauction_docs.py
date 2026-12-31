@@ -465,7 +465,13 @@ def sync_court_docs_for_property(
             def _on_resp(resp: Any) -> None:
                 try:
                     ct = (resp.headers.get("content-type") or "").lower()
-                    if "pdf" in ct or resp.url.lower().endswith(".pdf"):
+                    cd = (resp.headers.get("content-disposition") or "").lower()
+                    if (
+                        "pdf" in ct
+                        or "octet-stream" in ct
+                        or ".pdf" in cd
+                        or resp.url.lower().endswith(".pdf")
+                    ):
                         raw = resp.body()
                         if raw and len(raw) > 2000 and raw[:8].lstrip().startswith(b"%PDF-"):
                             captured_pdfs.append((resp.url, raw))

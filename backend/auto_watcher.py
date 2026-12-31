@@ -454,12 +454,29 @@ def fetch_pdf_from_url(
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise ValueError("유효한 http:// 또는 https:// PDF URL을 입력해 주세요.")
 
+    origin = f"{parsed.scheme}://{parsed.netloc}/"
+    req_headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/pdf,application/octet-stream,*/*;q=0.8",
+        "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+        "Referer": origin,
+    }
+
+    sess = requests.Session()
     try:
-        response = requests.get(
-            clean_url,
-            timeout=20,
-            headers={"User-Agent": "Mozilla/5.0"},
-        )
+        response = sess.get(clean_url, timeout=20, headers=req_headers, allow_redirects=True)
+        # If target site requires an active session cookie (returns HTML/403 on cold request),
+        # warm up the origin once to receive standard public session cookies and retry.
+        first_head = (response.content or b"")[:512].lstrip().lower()
+        if response.status_code in (401, 403) or first_head.startswith((b"<!doctype html", b"<html")):
+            try:
+                sess.get(origin, timeout=10, headers=req_headers)
+                response = sess.get(clean_url, timeout=20, headers=req_headers, allow_redirects=True)
+            except requests.RequestException:
+                pass
         response.raise_for_status()
     except requests.RequestException as exc:
         raise ValueError(f"URL에서 PDF를 다운로드하지 못했습니다: {exc}") from exc
