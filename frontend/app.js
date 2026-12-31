@@ -1151,9 +1151,135 @@
      Portal Tab Switching
      ------------------------------------------------------------------------ */
 
+  function pushAppHistory(tab, propId = null, replace = false) {
+    try {
+      const safeTab = tab || 'search';
+      const hash = propId ? `#tab=${encodeURIComponent(safeTab)}&prop=${encodeURIComponent(String(propId))}` : `#tab=${encodeURIComponent(safeTab)}`;
+      const st = { tab: safeTab, propId: propId ? Number(propId) : null };
+      if (replace) {
+        window.history.replaceState(st, '', hash);
+      } else if (window.location.hash !== hash) {
+        window.history.pushState(st, '', hash);
+      }
+    } catch {
+      // Ignore history API errors in restricted contexts
+    }
+  }
+
+  function parseHashHistory() {
+    const h = String(window.location.hash || '').replace(/^#/, '');
+    if (!h) return { tab: 'search', propId: null };
+    const sp = new URLSearchParams(h);
+    const tab = sp.get('tab') || 'search';
+    const pRaw = sp.get('prop');
+    const propId = pRaw && /^\d+$/.test(pRaw) ? Number(pRaw) : null;
+    return { tab, propId };
+  }
+
+  function renderFavoritesScheduleBoard(items) {
+    const board = document.getElementById('favoritesScheduleBoard');
+    if (!board) return;
+    if (state.activeTab !== 'favorites') {
+      board.classList.add('hidden');
+      board.innerHTML = '';
+      return;
+    }
+    const list = Array.isArray(items) ? items : [];
+    if (!list.length) {
+      board.classList.add('hidden');
+      board.innerHTML = '';
+      return;
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+
+    const scheduled = list
+      .map((p) => {
+        const rawDate = String(p.sale_date || '').trim();
+        const m = rawDate.match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})/);
+        let dt = null;
+        let diffDays = 9999;
+        let dateLabel = '기일 미정';
+        if (m) {
+          dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+          dt.setHours(0, 0, 0, 0);
+          diffDays = Math.round((dt.getTime() - today.getTime()) / 86400000);
+          dateLabel = `${m[1]}-${m[2]}-${m[3]} (${dayNames[dt.getDay()]})`;
+        }
+        return { prop: p, dt, diffDays, dateLabel };
+      })
+      .sort((a, b) => {
+        const aPast = a.diffDays < 0 ? 1 : 0;
+        const bPast = b.diffDays < 0 ? 1 : 0;
+        if (aPast !== bPast) return aPast - bPast;
+        return a.diffDays - b.diffDays;
+      });
+
+    const upcomingCount = scheduled.filter((x) => x.dt && x.diffDays >= 0).length;
+    const cardsHtml = scheduled.slice(0, 12).map(({ prop, dt, diffDays, dateLabel }) => {
+      let ddayText = '미정';
+      let ddayCls = 'is-normal';
+      if (dt) {
+        if (diffDays < 0) {
+          ddayText = '기일경과';
+          ddayCls = 'is-past';
+        } else if (diffDays === 0) {
+          ddayText = '오늘 매각';
+          ddayCls = 'is-urgent';
+        } else if (diffDays <= 7) {
+          ddayText = `D-${diffDays}`;
+          ddayCls = 'is-urgent';
+        } else if (diffDays <= 14) {
+          ddayText = `D-${diffDays}`;
+          ddayCls = 'is-soon';
+        } else {
+          ddayText = `D-${diffDays}`;
+          ddayCls = 'is-normal';
+        }
+      }
+      const priceTxt = prop.min_price ? formatPrice(prop.min_price) : '-';
+      return `
+        <button type="button" class="fav-sched-card" data-fav-prop-id="${escapeHtml(String(prop.id || ''))}">
+          <div class="fav-sched-top">
+            <span class="fav-dday-pill ${ddayCls}">${escapeHtml(ddayText)}</span>
+            <span class="fav-sched-date">${escapeHtml(dateLabel)}</span>
+          </div>
+          <div class="fav-sched-case">${escapeHtml(prop.case_number || '-')}</div>
+          <div class="fav-sched-addr">${escapeHtml(prop.address || prop.title || '-')}</div>
+          <div class="fav-sched-meta">최저가 <strong>${escapeHtml(priceTxt)}</strong> · ${escapeHtml(prop.property_type || '')}</div>
+        </button>
+      `;
+    }).join('');
+
+    board.classList.remove('hidden');
+    board.innerHTML = `
+      <div class="fav-sched-head">
+        <div>
+          <strong>📅 관심물건 경매일정 (매각임박순 · 예정 ${upcomingCount}건 / 전체 ${list.length}건)</strong>
+          <span class="fav-sched-sub">카드를 클릭하면 상세 권리분석으로 바로 이동합니다</span>
+        </div>
+        <button type="button" id="btnFavJumpCalendar" class="btn btn-outline btn-sm">달력 전체 보기 →</button>
+      </div>
+      <div class="fav-sched-grid">${cardsHtml}</div>
+    `;
+    board.querySelectorAll('.fav-sched-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pid = Number(btn.getAttribute('data-fav-prop-id') || 0);
+        if (pid) selectProperty(pid);
+      });
+    });
+    const jumpCal = document.getElementById('btnFavJumpCalendar');
+    if (jumpCal) jumpCal.addEventListener('click', () => switchTab('calendar'));
+  }
+
   function switchTab(tabName, options = {}) {
     if (state.detailOpen) {
-      closeDetailPage({ skipRestore: true });
+      closeDetailPage({ skipRestore: true, fromHistory: true });
+    }
+    if (!options.fromHistory) {
+      pushAppHistory(tabName, null, false);
     }
 
     // Abort any in-flight list request and advance monotonic sequence so older
@@ -1169,6 +1295,10 @@
     state._loadSeq = (state._loadSeq || 0) + 1;
 
     state.activeTab = tabName;
+    if (tabName !== 'favorites') {
+      const fb = document.getElementById('favoritesScheduleBoard');
+      if (fb) fb.classList.add('hidden');
+    }
 
     el.navTabs.forEach((btn) => {
       const isAct = btn.dataset.tab === tabName;
@@ -2556,6 +2686,7 @@
     const pageItems = state.properties.length > pageSize
       ? state.properties.slice((state.currentPage - 1) * pageSize, state.currentPage * pageSize)
       : state.properties;
+    renderFavoritesScheduleBoard(state.properties);
     el.propertyTableBody.innerHTML = pageItems.map(renderPropertyRowHtml).join('');
 
     const pgBar = document.getElementById('tablePaginationBar');
@@ -2719,6 +2850,9 @@
 
     const prevTab = state.previousViewTab || 'search';
     state.activeTab = prevTab;
+    if (!options.fromHistory) {
+      pushAppHistory(prevTab, null, false);
+    }
     el.navTabs.forEach((btn) => {
       const isAct = btn.dataset.tab === prevTab;
       btn.classList.toggle('active', isAct);
@@ -2748,13 +2882,16 @@
     window.scrollTo({ top: state.previousScrollY || 0, behavior: 'instant' });
   }
 
-  async function selectProperty(propId) {
+  async function selectProperty(propId, options = {}) {
     if (!state.detailOpen) {
       state.previousViewTab = state.activeTab || 'search';
       state.previousScrollY = window.scrollY || 0;
     }
     state.detailOpen = true;
     state.selectedId = propId;
+    if (!options.fromHistory) {
+      pushAppHistory(state.previousViewTab || state.activeTab || 'search', propId, false);
+    }
 
     el.searchView.classList.add('hidden');
     el.mapView.classList.add('hidden');
@@ -9482,6 +9619,35 @@
     applyRightsTooltips();
     bindEvents();
     initAuthAndBillingUI();
+
+    // Browser Back / Forward navigation support (History API)
+    window.addEventListener('popstate', (ev) => {
+      const target = (ev && ev.state && ev.state.tab) ? ev.state : parseHashHistory();
+      const targetTab = target.tab || 'search';
+      const targetPropId = target.propId ? Number(target.propId) : null;
+      if (targetPropId) {
+        if (!state.detailOpen || Number(state.selectedId) !== targetPropId) {
+          state.previousViewTab = targetTab;
+          selectProperty(targetPropId, { fromHistory: true });
+        }
+      } else {
+        if (state.detailOpen) {
+          state.previousViewTab = targetTab;
+          closeDetailPage({ fromHistory: true });
+        }
+        if (state.activeTab !== targetTab) {
+          switchTab(targetTab, { fromHistory: true });
+        }
+      }
+    });
+    const initRoute = parseHashHistory();
+    pushAppHistory(initRoute.tab, initRoute.propId, true);
+    if (initRoute.tab && initRoute.tab !== 'search') {
+      setTimeout(() => switchTab(initRoute.tab, { fromHistory: true }), 0);
+    }
+    if (initRoute.propId) {
+      setTimeout(() => selectProperty(initRoute.propId, { fromHistory: true }), 120);
+    }
     try {
       const mcfg = await apiFetch('/api/map/config');
       state.vworldKey = (mcfg && mcfg.vworld_key) || '';
