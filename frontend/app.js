@@ -5127,8 +5127,10 @@
         el.lightboxPdfFrame.classList.remove('hidden');
       };
 
-      // Use Mozilla PDF.js canvas renderer for 100% PC + iOS/Android compatibility (with Korean CMap!)
-      if (isPdf && el.lightboxPdfCanvasWrap && typeof window.pdfjsLib !== 'undefined') {
+      // Desktop PC: open raw native PDF directly in browser iframe (with fixed URL encoding & cache-busting)
+      // Mobile (iOS/Android): auto-use PDF.js canvas viewer since mobile browsers cannot render PDF inside <iframe>
+      const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      if (isPdf && isMobileUa && el.lightboxPdfCanvasWrap && typeof window.pdfjsLib !== 'undefined') {
         const renderSeq = (state._pdfRenderSeq = (state._pdfRenderSeq || 0) + 1);
         el.lightboxPdfFrame.setAttribute('src', 'about:blank');
         el.lightboxPdfFrame.classList.add('hidden');
