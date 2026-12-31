@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>부동산 경공매 전권리 공략 시그널 — LOCAL 0원 포털</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/static/styles.css?v=madang50" />
+</head>
+<body>
+  <!-- Top Portal Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a href="#" id="brandHomeLink" class="brand" aria-label="홈으로 이동">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="4.5"></circle>
+              <path d="M12 3v9l5.5 3"></path>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-title">부동산 경공매 전권리 공략 시그널</span>
+            <span class="brand-pill">LOCAL 0원</span>
+          </div>
+        </a>
+
+        <nav class="portal-nav" role="tablist" aria-label="포털 메뉴">
+          <button type="button" class="nav-tab active" data-tab="search" role="tab" aria-selected="true">
+            물건검색
+          </button>
+          <button type="button" class="nav-tab" data-tab="map" role="tab" aria-selected="false">
+            지도검색
+          </button>
+          <button type="button" class="nav-tab" data-tab="redev" role="tab" aria-selected="false">
+            <span>재개발·재건축</span>
+            <span class="nav-dot-rose" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="calendar" role="tab" aria-selected="false">
+            경매일정
+          </button>
+          <button type="button" class="nav-tab" data-tab="new" role="tab" aria-selected="false">
+            경매신건
+          </button>
+          <button type="button" class="nav-tab" data-tab="favorites" role="tab" aria-selected="false">
+            <span>관심물건</span>
+            <span id="favTabCount" class="nav-badge">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="closed" role="tab" aria-selected="false" title="낙찰·종결·취소된 물건만 따로 모아 낙찰가·시세 참고용으로 봅니다">
+            <span>낙찰된 물건보기</span>
+            <span id="closedTabCount" class="nav-badge" style="background:#fee2e2;color:#b91c1c;">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-tab="saju" role="tab" aria-selected="false" title="정밀 만세력·고전명리 DB 기반 내 사주 맞춤 땅·부동산 추천">
+            <span>🔮 사주맞춤땅</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-actions topbar-actions-compact">
+        <button id="btnToggleAdminTray" class="btn-admin-tray-toggle" type="button" aria-expanded="false" title="데이터 수집 · 투입함 스캔 · 무료 API 설정 열기/닫기">
+          <span id="adminTrayAutoDot" class="autowatch-dot" aria-hidden="true"></span>
+          <span>⚙ 수집·설정</span>
+          <span class="tray-caret">▾</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Floating Bottom-Right Live Auto-Sync Dock (NEVER overlaps top nav tabs like 사주맞춤땅!) -->
+    <div id="topContinuousSyncPill" class="floating-sync-dock hidden" role="status" aria-live="polite">
+      <span class="floating-sync-dot" aria-hidden="true"></span>
+      <span id="topContinuousSyncText" class="floating-sync-text">자동 수집·보강 대기 중...</span>
+      <button type="button" id="btnTopPauseSync" class="btn btn-ghost btn-sm floating-sync-pause">⏸ 일시정지</button>
+    </div>
+
+    <!-- Collapsible Admin/Sync Utility Tray (hidden by default for clean Madang/Misgo reading space!) -->
+    <div id="adminToolsDrawer" class="admin-tools-drawer hidden">
+      <div class="admin-tools-inner">
+        <button id="btnAutoWatchToggle" class="btn-autowatch" type="button" aria-pressed="false" title="경매_투입함 및 다운로드 폴더 실시간 PDF 자동감시 토글">
+          <span class="autowatch-dot" aria-hidden="true"></span>
+          <span id="autoWatchLabel">투입함 자동감시 (다운로드 감시 켜기)</span>
+        </button>
+
+        <button id="btnScanDropbox" class="btn btn-primary btn-sm" type="button" title="로컬 경매_투입함 폴더의 PDF/TXT를 즉시 스캔하여 분석합니다">
+          <span>📥 경매_투입함 스캔</span>
+        </button>
+
+        <button id="btnSyncOnbid" class="btn btn-outline btn-sm" type="button" title="온비드 공매 물건을 수집하고 권리분석 시그널을 산출합니다">
+          <span>🔄 온비드 공매 수집</span>
+        </button>
+
+        <button id="btnOpenBridgeModal" class="btn btn-outline btn-sm" type="button" title="대법원 경매 및 파산자재산 1클릭 브라우저 연동">
+          <span>⚖️ 대법원·파산 연동</span>
+        </button>
+
+        <div id="enricherStatusPill" class="enricher-status-pill" title="백그라운드 사진·서류·지적 자동 보강 엔진 상태">
+          <span id="enricherStatusDot" class="enricher-dot" aria-hidden="true"></span>
+          <span id="enricherStatusText">자동보강 대기</span>
+          <button type="button" id="btnToggleEnricher" class="btn btn-outline btn-sm enricher-toggle-btn">▶ 자동보강 시작</button>
+        </div>
+
+        <button id="btnOpenSettings" class="btn btn-ghost btn-sm" type="button" title="무료 API 키 및 법제처 OPEN LAW MCP 설정">
+          <span>🔑 무료 API 설정</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== VIEW 1: 좌측 사이드바 정밀 물건검색 워크스페이스 ==================== -->
+    <div id="searchView" class="portal-view">
+      <div class="search-workspace-2col">
+        <!-- Left Sticky Accordion Precision Filter Sidebar (310px) -->
+        <aside id="precisionFilterMount" class="left-filter-sidebar" aria-label="정밀 경공매 좌측 필터"></aside>
+
+        <!-- Right Main Search & Results Column -->
+        <div class="search-results-main">
+          <!-- Compact 1-Row AI Smart Search Bar -->
+          <section class="hero-search hero-search-compact" aria-label="자연어 스마트 조건 검색">
+            <form id="nlSearchForm" class="nl-search-bar nl-search-compact" role="search">
+              <svg class="nl-search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                type="search"
+                id="nlSearchInput"
+                class="nl-search-input"
+                placeholder="사건번호·지역·업종 인허가·용도지역을 말하듯 검색 (예: 강아지 학교 가능 땅 / 가축제한구역 제외 / 계획관리지역 / 2억 이하 도로 접한 임야)"
+                autocomplete="off"
+              />
+              <button type="submit" id="btnNlSearch" class="btn btn-primary nl-submit-btn">검색</button>
+              <button type="button" id="btnNlReset" class="btn btn-outline nl-reset-btn">초기화</button>
+              <button type="button" id="btnTogglePdfBar" class="btn btn-ghost btn-sm pdf-drawer-toggle" title="PDF·URL 서류 직접 등록 열기/닫기">📄 PDF 등록</button>
+            </form>
+
+            <div class="quick-examples-row">
+              <div class="quick-examples" role="group" aria-label="빠른 예시 검색">
+                <span class="quick-label">추천</span>
+                <button type="button" class="example-chip" data-query="2억 이하의 도로가 옆에 있는 임야">도로접한 2억↓ 임야</button>
+                <button type="button" class="example-chip" data-query="지분 빼고 3억 이하 다세대">지분제외 3억↓ 빌라</button>
+                <button type="button" class="example-chip" data-query="1억 이하의 농지인데 농취증이 필요없음">농취증불요 1억↓ 농지</button>
+                <button type="button" class="example-chip" data-query="3억 이하 유치권 해결 가능">유치권 공략</button>
+              </div>
+              <div class="hero-kpi-strip hero-kpi-mini" aria-label="전체 요약">
+                <span>진행중 <strong id="kpiTotal">0</strong></span>
+                <span class="kpi-sep">·</span>
+                <span>대법원 <strong id="kpiCourt">0</strong></span>
+                <span class="kpi-sep">/</span>
+                <span>온비드 <strong id="kpiOnbid">0</strong></span>
+                <span class="kpi-sep">/</span>
+                <span>파산 <strong id="kpiBankruptcy">0</strong></span>
+                <span class="hidden"><strong id="kpiGradeA">0</strong><strong id="kpiGradeB">0</strong><strong id="kpiGradeC">0</strong><strong id="kpiGradeUnanalyzed">0</strong></span>
+              </div>
+            </div>
+
+            <div id="parsedChipsBar" class="parsed-chips-bar hidden" aria-live="polite"></div>
+            <div id="roadExpandBanner" class="road-expand-banner hidden" aria-live="polite"></div>
+          </section>
+
+          <!-- Collapsible PDF / URL Upload Strip -->
+          <div id="pdfUploadDrawer" class="dropzone-row hidden" style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;">
+            <div id="dropZone" class="dropzone-compact" tabindex="0" role="button" aria-label="경매 서류 PDF 또는 TXT 파일 업로드">
+              <input type="file" id="fileInput" accept=".pdf,.txt" multiple hidden />
+              <span class="dropzone-msg">
+                <strong>매각물건명세서·현황조사서·등기부등본 PDF/TXT 드래그 앤 드롭</strong>
+                <span class="dropzone-sub">파일을 끌어다 놓거나 클릭하면 <code>경매_투입함</code>에 저장 후 즉시 분석합니다.</span>
+              </span>
+              <span class="dropzone-btn">파일 선택</span>
+            </div>
+            <form id="pdfUrlImportForm" class="pdf-url-bar" aria-label="공고 PDF 링크 직접 가져오기">
+              <input type="url" id="pdfUrlInput" class="pdf-url-input" placeholder="대법원·온비드·지자체 공고 PDF 링크(URL) 붙여넣기..." autocomplete="off" />
+              <button type="submit" id="btnFetchPdfUrl" class="btn btn-primary btn-sm pdf-url-btn">URL 가져오기</button>
+            </form>
+            <div id="pdfUploadStatusBox" class="pdf-upload-status hidden" aria-live="polite"></div>
+          </div>
+
+          <!-- Closed Archive Banner (only visible in 낙찰된 물건보기 tab) -->
+          <div id="closedArchiveBanner" class="hidden" style="background:linear-gradient(90deg,#fef2f2,#fff7ed);border:1.5px solid #fecaca;border-radius:12px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:#991b1b;">🏷️ 낙찰·종결된 물건 보관함 (진행중 검색·지도·사주맞춤땅에서 자동 제외됨)</div>
+              <div style="font-size:11.5px;color:#7f1d1d;margin-top:2px;">낙찰가·낙찰가율·시세 참고용 보관함입니다.</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="btnSyncOnbidClosed" class="btn btn-sm" style="background:#b91c1c;color:#fff;border:1px solid #991b1b;font-weight:700;">🔄 온비드 최근 낙찰 실시간 교차정리</button>
+              <button type="button" id="btnBackToActiveFromClosed" class="btn btn-outline btn-sm">← 진행중 물건 검색으로</button>
+            </div>
+          </div>
+
+          <!-- Active Removable Filter Chips (mounted by precision_filter.js) -->
+          <div id="pfActiveChipsMount" class="pf-active-chips-bar hidden" aria-live="polite"></div>
+
+          <!-- 4-Gate Permit & Legal Advisor Briefing Card (mounted by app.js) -->
+          <div id="permitAdvisorMount" class="permit-advisor-mount hidden" aria-live="polite"></div>
+
+          <!-- AI Search Auto-Relaxation Notice Banner -->
+          <div id="relaxedSearchBanner" class="relaxed-search-banner hidden" aria-live="polite"></div>
+
+          <!-- Clean Result Count & Sort Bar -->
+          <div class="misgo-result-bar">
+            <div class="result-meta">
+              <span class="result-total"><strong id="resultCountBadge">0</strong> 건</span>
+              <span id="elapsedBadge" class="elapsed-pill">- ms</span>
+              <span id="activeTabContext" class="context-pill hidden"></span>
+              <button type="button" id="btnJumpClosedTab" class="closed-mini-pill" title="낙찰·종결된 물건 보관함으로 이동">
+                <span>🏷️ 낙찰</span>
+                <span id="closedQuickCount">0</span>
+              </button>
+              <div id="mainSavedFilterChips" style="display:inline-flex;gap:4px;flex-wrap:wrap;"></div>
+              <button type="button" id="btnSaveMainFilter" class="mf-mini-btn" title="현재 조건을 나만의 필터로 저장">★ 이 조건 저장</button>
+            </div>
+
+            <div class="pf-inline-right-tools">
+              <div class="quick-share-group" id="quickShareFilterGroup" role="group" aria-label="공유지분 필터">
+                <button type="button" class="qshare-btn active" data-qshare="all" title="단독소유와 공유지분 물건을 모두 표시합니다">전체</button>
+                <button type="button" class="qshare-btn" data-qshare="exclude_share" title="공유지분 물건을 모두 제외하고 단독소유 물건만 표시합니다">🚫 지분제외</button>
+                <button type="button" class="qshare-btn" data-qshare="share_only" title="공유지분 물건만 모아봅니다">🔴 지분만</button>
+              </div>
+              <div class="misgo-sort-tabs" id="quickSortTabs" role="group" aria-label="정렬 기준 (클릭 시 오름차순→내림차순→원래대로)">
+                <button type="button" class="sort-tab active" data-sort="grade_price" data-sort-reset="1" title="기본 추천순으로 되돌리기">추천순</button>
+                <button type="button" class="sort-tab" data-sort-metric="price" data-first="price_asc" data-second="price_desc" data-label="최저가" title="클릭: 최저가 낮은순 ↑ → 높은순 ↓ → 원래대로">최저가 <span class="sort-arrow">↕</span></button>
+                <button type="button" class="sort-tab" data-sort-metric="appraisal" data-first="appraisal_asc" data-second="appraisal_desc" data-label="감정가" title="클릭: 감정가 낮은순 ↑ → 높은순 ↓ → 원래대로">감정가 <span class="sort-arrow">↕</span></button>
+                <button type="button" class="sort-tab" data-sort-metric="discount" data-first="discount_desc" data-second="discount_asc" data-label="할인율" title="클릭: 할인율 높은순 ↓ → 낮은순 ↑ → 원래대로">할인율 <span class="sort-arrow">↕</span></button>
+                <button type="button" class="sort-tab" data-sort-metric="sale_date" data-first="sale_date_asc" data-second="sale_date_desc" data-label="매각일" title="클릭: 매각일 임박순 ↑ → 늦은순 ↓ → 원래대로">매각일 <span class="sort-arrow">↕</span></button>
+                <button type="button" class="sort-tab" data-sort-metric="fail" data-first="fail_desc" data-second="fail_asc" data-label="유찰" title="클릭: 유찰 많은순 ↓ → 적은순 ↑ → 원래대로">유찰 <span class="sort-arrow">↕</span></button>
+                <button type="button" class="sort-tab" data-sort-metric="area" data-first="area_desc" data-second="area_asc" data-label="면적" title="클릭: 면적 넓은순 ↓ → 좁은순 ↑ → 원래대로">면적 <span class="sort-arrow">↕</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidden Compatibility Controls (synced with left sidebar without visual clutter) -->
+          <div class="hidden" aria-hidden="true">
+            <input type="checkbox" id="chkOnlyRealEstate" checked />
+            <label id="chkOnlyActiveWrap"><input type="checkbox" id="chkOnlyActive" checked /></label>
+            <button type="button" id="btnToggleAB"></button>
+            <button type="button" id="btnToggleRightsBar"><span id="activeRightIndicator"></span></button>
+            <div id="rightsDrawerBar"><div id="rightFilterGroup"></div></div>
+            <div id="mainRegionChips"></div>
+            <select id="shareFilterSelect">
+              <option value="all">지분필터 (전체)</option>
+              <option value="exclude_share">지분 제외 (단독만)</option>
+              <option value="share_only">지분 물건만</option>
+            </select>
+            <select id="roadStatusSelect">
+              <option value="">도로접면 (전체)</option>
+              <option value="접도(차량가능)">차량접도 확인</option>
+              <option value="exclude_blind">맹지 제외</option>
+              <option value="세로(차량불가)">⚠ 세로(차량불가)</option>
+              <option value="맹지">맹지</option>
+            </select>
+            <select id="sourceSelect">
+              <option value="">출처 (전체)</option>
+              <option value="대법원경매">대법원 경매</option>
+              <option value="온비드공매">온비드 공매</option>
+              <option value="파산재산">파산재산</option>
+            </select>
+            <select id="gradeSelect">
+              <option value="">등급 (전체)</option>
+              <option value="A,B">A·B 공략</option>
+              <option value="A">A등급</option>
+              <option value="B">B등급</option>
+              <option value="C">C등급</option>
+              <option value="미분석">미분석</option>
+            </select>
+            <select id="farmlandCertSelect"><option value="">전체</option><option value="false">불요</option><option value="true">필요</option></select>
+            <select id="propertyTypeSelect"><option value="">전체</option></select>
+            <select id="maxPriceSelect"><option value="">전체</option></select>
+            <select id="regionSelect"><option value="">전체</option></select>
+            <select id="sortSelect">
+              <option value="grade_price">공략등급·저가순</option>
+              <option value="price_asc">최저가 낮은순</option>
+              <option value="discount_asc">할인율 큰순</option>
+              <option value="sale_date">매각임박순</option>
+              <option value="score_desc">공략점수 높은순</option>
+              <option value="fail_desc">유찰 많은순</option>
+            </select>
+          </div>
+
+          <!-- Full-Width High-Readability 4-Column Property Table -->
+          <section class="table-card misgo-table-card" aria-label="경공매 물건 목록">
+            <div class="table-scroll">
+              <table class="auction-table misgo-table">
+                <thead>
+                  <tr>
+                    <th class="col-photo">사진·유형</th>
+                    <th class="col-info">사건 · 소재지 · 핵심정보</th>
+                    <th class="col-price">감정가 / 최저가</th>
+                    <th class="col-date">매각일 · 공략판정</th>
+                  </tr>
+                </thead>
+                <tbody id="propertyTableBody">
+                  <tr>
+                    <td colspan="4" class="table-empty">물건 목록을 불러오는 중입니다...</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div id="tablePaginationBar" class="table-pagination-bar hidden" style="display:flex;justify-content:center;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;">
+              <button type="button" id="btnPagePrev" class="btn btn-outline btn-sm">← 이전</button>
+              <span id="tablePageInfo" style="font-size:13px;font-weight:700;color:#334155;">1 / 1 페이지</span>
+              <button type="button" id="btnPageNext" class="btn btn-outline btn-sm">다음 →</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 1.5: 지도검색 (마당 스타일 인터랙티브 지도) ==================== -->
+    <div id="mapView" class="portal-view hidden" aria-label="지도검색">
+      <section class="map-stage">
+        <!-- Map Canvas (Leaflet OSM or Offline Korea SVG Grid) -->
+        <div id="mapCanvas" class="map-canvas" aria-label="경공매 물건 지도"></div>
+
+        <!-- Floating Top-Left Map Search & Filter Overlay -->
+        <div class="map-search-overlay" role="region" aria-label="지도 검색 및 필터">
+          <form id="mapSearchForm" class="map-search-form" role="search">
+            <svg class="map-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input
+              type="search"
+              id="mapSearchInput"
+              class="map-search-input"
+              placeholder="지역·조건 검색 (예: 1억 이하 농지 농취증 불요, 서울, 경기)"
+              autocomplete="off"
+            />
+            <button type="submit" id="btnMapSearch" class="btn btn-primary btn-sm">검색</button>
+            <button type="button" id="btnOpenMapFilter" class="btn btn-dark btn-sm" title="상세 지도 필터 열기">
+              <span>필터</span>
+              <span id="mapFilterBadge" class="mini-badge hidden">0</span>
+            </button>
+            <button type="button" id="btnMapReset" class="btn btn-outline btn-sm" title="지도 필터 초기화">초기화</button>
+          </form>
+
+          <div id="mapQuickFilters" class="map-filter-pills" role="group" aria-label="지도 빠른 필터">
+            <button type="button" class="map-pill" data-map-filter="active" aria-pressed="false">진행</button>
+            <button type="button" class="map-pill" data-map-filter="new" aria-pressed="false">신건</button>
+            <button type="button" class="map-pill" data-map-filter="onbid" aria-pressed="false">공매</button>
+            <button type="button" class="map-pill" data-map-filter="exclude_share" aria-pressed="false">지분제외</button>
+            <button type="button" class="map-pill" data-map-filter="no_farmland_cert" aria-pressed="false">농취증불요</button>
+            <button type="button" class="map-pill" data-map-filter="grade_ab" aria-pressed="false">공략 A~B</button>
+          </div>
+
+          <div class="map-status-strip">
+            <span id="mapResultCount" class="map-count-pill">표시 물건 0건</span>
+            <span id="mapEngineBadge" class="map-engine-pill">지도 준비 중</span>
+            <div class="map-legend-inline">
+              <span class="pin-legend-dot dot-blue"></span>주거
+              <span class="pin-legend-dot dot-orange"></span>상가·공장
+              <span class="pin-legend-dot dot-emerald"></span>농지·토지
+            </div>
+          </div>
+        </div>
+
+        <!-- Floating Right Map Controls -->
+        <div class="map-right-controls" role="region" aria-label="지도 제어">
+          <div class="map-ctrl-card">
+            <button type="button" id="btnToggleCluster" class="map-ctrl-btn" aria-pressed="false" title="지역별 클러스터 모드 전환">
+              <span>클러스터</span>
+            </button>
+            <button type="button" id="btnMapFitBounds" class="map-ctrl-btn" title="표시된 전체 물건 보기">
+              <span>전체 보기</span>
+            </button>
+            <button type="button" id="btnMapToList" class="map-ctrl-btn" title="물건검색 목록으로 돌아가기">
+              <span>목록으로 보기</span>
+            </button>
+          </div>
+          <div class="map-ctrl-card map-region-group" role="group" aria-label="빠른 지역 이동">
+            <span class="map-ctrl-label">지역 이동</span>
+            <button type="button" class="map-region-btn" data-region-jump="수도권">수도권</button>
+            <button type="button" class="map-region-btn" data-region-jump="서울">서울</button>
+            <button type="button" class="map-region-btn" data-region-jump="경기">경기</button>
+            <button type="button" class="map-region-btn" data-region-jump="충청">충청</button>
+            <button type="button" class="map-region-btn" data-region-jump="부산">부산</button>
+            <button type="button" class="map-region-btn" data-region-jump="제주">제주</button>
+          </div>
+        </div>
+
+        <!-- Floating Bottom-Left Selected Pin Preview Card -->
+        <div id="mapPreviewCard" class="map-preview-card hidden" role="region" aria-label="선택된 물건 미리보기"></div>
+
+        <!-- Left Slide-In Madang Map Filter Drawer -->
+        <aside id="mapFilterDrawer" class="map-filter-drawer hidden" role="dialog" aria-label="지도 상세 필터">
+          <div class="mf-header">
+            <h3 class="mf-title">상세 필터</h3>
+            <button type="button" id="btnCloseMapFilter" class="icon-btn" aria-label="필터 닫기">&times;</button>
+          </div>
+
+          <div class="mf-body">
+            <!-- Saved Presets -->
+            <div class="mf-section">
+              <button type="button" id="btnSaveMapPreset" class="btn btn-outline btn-sm mf-save-preset-btn">
+                ⭐ 이 조건을 내 필터에 저장
+              </button>
+              <div id="mapSavedPresets" class="mf-saved-presets"></div>
+            </div>
+
+            <!-- 용도 (usage_group) -->
+            <div class="mf-section">
+              <div class="mf-label">용도</div>
+              <div id="mfUsageGroup" class="mf-pill-group" role="group" aria-label="용도 선택">
+                <button type="button" class="mf-pill active" data-usage="">전체</button>
+                <button type="button" class="mf-pill" data-usage="주거용건물">주거용건물</button>
+                <button type="button" class="mf-pill" data-usage="상업용건물">상업용건물</button>
+                <button type="button" class="mf-pill" data-usage="토지">토지</button>
+                <button type="button" class="mf-pill" data-usage="농지">농지</button>
+                <button type="button" class="mf-pill" data-usage="기타">기타</button>
+              </div>
+            </div>
+
+            <!-- 유찰횟수 -->
+            <div class="mf-section">
+              <div class="mf-label">유찰횟수</div>
+              <div id="mfFailGroup" class="mf-pill-group" role="group" aria-label="유찰횟수 선택">
+                <button type="button" class="mf-pill active" data-fail="">전체</button>
+                <button type="button" class="mf-pill" data-fail="0">유찰0회</button>
+                <button type="button" class="mf-pill" data-fail="1">유찰1회</button>
+                <button type="button" class="mf-pill" data-fail="2">유찰2회</button>
+                <button type="button" class="mf-pill" data-fail="3">유찰3회</button>
+                <button type="button" class="mf-pill" data-fail="4">유찰4회</button>
+                <button type="button" class="mf-pill" data-fail="5+">유찰5회~</button>
+              </div>
+            </div>
+
+            <!-- 최저가 (0원 ~ 15억+) -->
+            <div class="mf-section">
+              <div class="mf-label-row">
+                <span class="mf-label">최저가</span>
+                <span id="mfMinPriceLabel" class="mf-range-readout">전체</span>
+              </div>
+              <div class="mf-dual-inputs">
+                <input type="number" id="mfMinPriceInput" min="0" max="150000" step="1000" placeholder="최소(만원)" />
+                <span class="mf-tilde">~</span>
+                <input type="number" id="mfMaxPriceInput" min="0" max="150000" step="1000" placeholder="최대(만원)" />
+              </div>
+              <div class="mf-sliders">
+                <input type="range" id="mfMinPriceSlider" min="0" max="150000" step="1000" value="0" aria-label="최저가 최소" />
+                <input type="range" id="mfMaxPriceSlider" min="0" max="150000" step="1000" value="150000" aria-label="최저가 최대" />
+              </div>
+              <div class="mf-ticks"><span>0원</span><span>5억</span><span>10억</span><span>15억+</span></div>
+            </div>
+
+            <!-- 감정가 (0원 ~ 15억+) -->
+            <div class="mf-section">
+              <div class="mf-label-row">
+                <span class="mf-label">감정가</span>
+                <span id="mfAppraisalLabel" class="mf-range-readout">전체</span>
+              </div>
+              <div class="mf-dual-inputs">
+                <input type="number" id="mfMinAppraisalInput" min="0" max="150000" step="1000" placeholder="최소(만원)" />
+                <span class="mf-tilde">~</span>
+                <input type="number" id="mfMaxAppraisalInput" min="0" max="150000" step="1000" placeholder="최대(만원)" />
+              </div>
+              <div class="mf-sliders">
+                <input type="range" id="mfMinAppraisalSlider" min="0" max="150000" step="1000" value="0" aria-label="감정가 최소" />
+                <input type="range" id="mfMaxAppraisalSlider" min="0" max="150000" step="1000" value="150000" aria-label="감정가 최대" />
+              </div>
+              <div class="mf-ticks"><span>0원</span><span>5억</span><span>10억</span><span>15억+</span></div>
+            </div>
+
+            <!-- 토지 면적 (0평 ~ 225평+) -->
+            <div class="mf-section">
+              <div class="mf-label-row">
+                <span class="mf-label">토지 면적 (평)</span>
+                <span id="mfLandLabel" class="mf-range-readout">전체</span>
+              </div>
+              <div class="mf-dual-inputs">
+                <input type="number" id="mfMinLandInput" min="0" max="225" step="5" placeholder="최소(평)" />
+                <span class="mf-tilde">~</span>
+                <input type="number" id="mfMaxLandInput" min="0" max="225" step="5" placeholder="최대(평)" />
+              </div>
+              <div class="mf-sliders">
+                <input type="range" id="mfMinLandSlider" min="0" max="225" step="5" value="0" aria-label="토지 최소 면적" />
+                <input type="range" id="mfMaxLandSlider" min="0" max="225" step="5" value="225" aria-label="토지 최대 면적" />
+              </div>
+              <div class="mf-ticks"><span>0평</span><span>75평</span><span>150평</span><span>225평+</span></div>
+            </div>
+
+            <!-- 건물 면적 (0평 ~ 225평+) -->
+            <div class="mf-section">
+              <div class="mf-label-row">
+                <span class="mf-label">건물 면적 (평)</span>
+                <span id="mfBldgLabel" class="mf-range-readout">전체</span>
+              </div>
+              <div class="mf-dual-inputs">
+                <input type="number" id="mfMinBldgInput" min="0" max="225" step="5" placeholder="최소(평)" />
+                <span class="mf-tilde">~</span>
+                <input type="number" id="mfMaxBldgInput" min="0" max="225" step="5" placeholder="최대(평)" />
+              </div>
+              <div class="mf-sliders">
+                <input type="range" id="mfMinBldgSlider" min="0" max="225" step="5" value="0" aria-label="건물 최소 면적" />
+                <input type="range" id="mfMaxBldgSlider" min="0" max="225" step="5" value="225" aria-label="건물 최대 면적" />
+              </div>
+              <div class="mf-ticks"><span>0평</span><span>75평</span><span>150평</span><span>225평+</span></div>
+            </div>
+
+            <!-- 특수필터 -->
+            <div class="mf-section">
+              <div class="mf-label">특수필터</div>
+              <div class="mf-special-grid">
+                <label class="mf-check-row">
+                  <input type="checkbox" id="mfGradeAB" />
+                  <span>공략등급 A~B만 보기</span>
+                </label>
+                <label class="mf-check-row">
+                  <input type="checkbox" id="mfRequireRoad" />
+                  <span>맹지 제외 (접도양호만)</span>
+                </label>
+
+                <div class="mf-select-row">
+                  <label for="mfFarmlandCert">농취증</label>
+                  <select id="mfFarmlandCert">
+                    <option value="">전체</option>
+                    <option value="false">농취증 불요</option>
+                    <option value="true">농취증 필요</option>
+                  </select>
+                </div>
+
+                <div class="mf-select-row">
+                  <label for="mfShareFilter">지분</label>
+                  <select id="mfShareFilter">
+                    <option value="all">전체</option>
+                    <option value="exclude_share">지분 제외</option>
+                    <option value="share_only">지분만</option>
+                  </select>
+                </div>
+
+                <div class="mf-select-row">
+                  <label for="mfSpecialRight">12대 특수권리</label>
+                  <select id="mfSpecialRight">
+                    <option value="">전체</option>
+                    <option value="유치권">유치권</option>
+                    <option value="법정지상권">법정지상권</option>
+                    <option value="지분">지분</option>
+                    <option value="선순위임차인">선순위임차인</option>
+                    <option value="선순위가등기">선순위가등기</option>
+                    <option value="선순위가처분">선순위가처분</option>
+                    <option value="대지권미등기·별도등기">대지권미등기·별도등기</option>
+                    <option value="위반건축물">위반건축물</option>
+                    <option value="농취증·맹지">농취증·맹지</option>
+                    <option value="분묘기지권·제시외">분묘기지권·제시외</option>
+                    <option value="당해세·공매특수">당해세·공매특수</option>
+                    <option value="재매각·명도리스크">재매각·명도리스크</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mf-footer">
+            <button type="button" id="btnMfClear" class="btn btn-ghost btn-sm">필터제거</button>
+            <button type="button" id="btnMfReset" class="btn btn-outline btn-sm">초기화</button>
+            <button type="button" id="btnMfApply" class="btn btn-dark btn-sm">검색하기</button>
+          </div>
+        </aside>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 1.8: 재개발·재건축 (마당 스타일 테마 지도) ==================== -->
+    <div id="redevSection" class="portal-view hidden" aria-label="재개발·재건축 테마">
+      <section class="redev-top-card">
+        <div class="redev-split-layout">
+          <!-- Left Column: Filters + Ranked Zone List -->
+          <div class="redev-left-col">
+            <div class="redev-filter-header">
+              <div class="redev-top-row">
+                <div id="redevSourceGroup" class="redev-source-pills" role="group" aria-label="출처 선택">
+                  <button type="button" class="redev-pill active" data-redev-source="">전체</button>
+                  <button type="button" class="redev-pill" data-redev-source="대법원경매">경매</button>
+                  <button type="button" class="redev-pill" data-redev-source="온비드공매">공매</button>
+                </div>
+                <button type="button" id="btnRedevSearchToggle" class="redev-search-btn" title="구역명 검색" aria-label="구역명 검색" aria-expanded="false">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </button>
+                <select id="redevProjectTypeSelect" class="redev-select redev-top-select" aria-label="사업종류">
+                  <option value="">사업종류</option>
+                  <option value="모아타운">모아타운</option>
+                  <option value="재개발">재개발</option>
+                  <option value="재건축">재건축</option>
+                  <option value="신속통합기획">신속통합기획</option>
+                  <option value="정비구역">정비구역</option>
+                </select>
+                <select id="redevStageSelect" class="redev-select redev-top-select" aria-label="진행단계">
+                  <option value="">진행단계</option>
+                  <option value="후보지">1단계 후보지</option>
+                  <option value="지정 공람">2단계 지정 공람 · 관리계획수립</option>
+                  <option value="구역지정">3단계 구역지정 · 관리계획승인</option>
+                  <option value="추진위">4단계 추진위 · 조합설립</option>
+                  <option value="시행자 확정">5단계 시행자 확정</option>
+                  <option value="사업시행인가">6단계 사업시행인가</option>
+                  <option value="관리처분인가">7단계 관리처분인가</option>
+                  <option value="착공">8단계 착공 · 일반분양</option>
+                </select>
+              </div>
+              <div id="redevZoneSearchWrap" class="redev-zone-search-wrap hidden">
+                <input type="search" id="redevZoneSearchInput" class="redev-zone-search-input" placeholder="구역명 · 자치구 검색..." autocomplete="off" />
+              </div>
+              <div class="redev-region-row">
+                <span class="redev-region-display">
+                  <span aria-hidden="true">📍</span>
+                  <span id="redevRegionDisplayText">서울</span>
+                </span>
+                <span class="redev-region-change" aria-hidden="true">변경 ▾</span>
+                <select id="redevRegionSelect" class="redev-region-native-select" aria-label="지역 선택">
+                  <option value="">전체 지역</option>
+                  <option value="서울" selected>서울</option>
+                  <option value="경기">경기</option>
+                  <option value="인천">인천</option>
+                  <option value="부산">부산</option>
+                  <option value="대구">대구</option>
+                  <option value="대전">대전</option>
+                  <option value="울산">울산</option>
+                  <option value="세종">세종</option>
+                  <option value="강원">강원</option>
+                  <option value="충북">충북</option>
+                  <option value="충남">충남</option>
+                  <option value="전북">전북</option>
+                  <option value="전남">전남</option>
+                  <option value="경북">경북</option>
+                  <option value="경남">경남</option>
+                  <option value="제주">제주</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="redev-zone-list-head">
+              <span>정비구역 목록</span>
+              <span id="redevZoneCountBadge" class="redev-zone-count-badge">0개 구역</span>
+            </div>
+            <div id="redevZoneList" class="redev-zone-list" role="listbox" aria-label="재개발·재건축 구역 순위">
+              <div class="redev-zone-empty">재개발·재건축 구역 정보를 불러오는 중입니다...</div>
+            </div>
+          </div>
+
+          <!-- Right Column: Interactive Vector Map + Madang Floating Controls -->
+          <div class="redev-right-col">
+            <div id="redevMapCanvas" class="redev-map-canvas" aria-label="재개발·재건축 구역 지도"></div>
+            <div id="redevKakaoFallbackBanner" class="redev-kakao-fallback-banner hidden"></div>
+            <div id="redevStatusChip" class="redev-status-chip" aria-live="polite">줌 14(500m) · 구역선 불러오는 중...</div>
+            <div class="redev-map-floating-controls" role="group" aria-label="지도 표시 옵션">
+              <label class="redev-float-chk redev-pill-toggle">
+                <input type="checkbox" id="redevOnlyWithItemsChk" />
+                <span>물건 있는 구역만</span>
+              </label>
+              <label class="redev-float-chk redev-pill-toggle">
+                <input type="checkbox" id="redevShowNamesChk" checked />
+                <span>사업명</span>
+              </label>
+            </div>
+            <div class="redev-float-tools" role="group" aria-label="지도 컨트롤">
+              <button type="button" id="btnRedevLocate" class="redev-tool-btn" title="내 위치 / 핵심 구역으로 이동">◎</button>
+              <button type="button" id="btnRedevZoomIn" class="redev-tool-btn" title="확대">+</button>
+              <button type="button" id="btnRedevZoomOut" class="redev-tool-btn" title="축소">−</button>
+              <button type="button" id="btnRedevSatToggle" class="redev-tool-btn" title="일반지도 / 위성지도 전환">🛰</button>
+            </div>
+            <span id="redevMapEngineBadge" class="hidden"></span>
+            <span id="redevUiVersionBadge" class="redev-ui-v2-badge">UI v7</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bottom Section: Matching Auction/Public-Sale Property Table -->
+      <section class="redev-bottom-section table-card" aria-label="재개발·재건축 구역 내 경공매 물건">
+        <div class="redev-table-header">
+          <div class="redev-table-meta">
+            <span class="result-total">총 <strong id="redevTotalCount">0</strong> 건</span>
+            <div id="redevSelectedZoneChip" class="redev-selected-zone-chip hidden">
+              <span id="redevSelectedZoneText"></span>
+              <button type="button" id="btnRedevClearZone" class="redev-clear-zone-btn">전체 구역 보기 &times;</button>
+            </div>
+          </div>
+          <span class="redev-table-hint">구역을 클릭하면 해당 구역 물건만 필터링되며, 행 클릭 시 상세 권리분석으로 이동합니다.</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="auction-table">
+            <thead>
+              <tr>
+                <th class="col-photo">사진</th>
+                <th class="col-case">사건번호</th>
+                <th class="col-info">주소 / 면적 / 태그</th>
+                <th class="col-price">감정 / 최저 / 비율</th>
+                <th class="col-date">매각일 / 유찰수</th>
+                <th class="col-signal">공략 시그널</th>
+              </tr>
+            </thead>
+            <tbody id="redevPropertyTableBody">
+              <tr>
+                <td colspan="6" class="table-empty">재개발·재건축 물건을 불러오는 중입니다...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="tablePaginationBar" class="table-pagination-bar hidden" style="display:flex;justify-content:center;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;">
+          <button type="button" id="btnPagePrev" class="btn btn-outline btn-sm">← 이전</button>
+          <span id="tablePageInfo" style="font-size:13px;font-weight:700;color:#334155;">1 / 1 페이지</span>
+          <button type="button" id="btnPageNext" class="btn btn-outline btn-sm">다음 →</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 2: 경매일정 (월간 캘린더 + 내 사주 길일·흉일 연동) ==================== -->
+    <div id="calendarView" class="portal-view hidden" aria-label="월간 경매일정">
+      <div id="calSajuBanner" style="margin-bottom:12px;"></div>
+      <div class="calendar-layout">
+        <!-- Left Card: Monthly Calendar -->
+        <section class="calendar-card">
+          <div class="calendar-header">
+            <button type="button" id="btnCalPrev" class="cal-nav-btn" aria-label="이전 달">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div class="cal-title-group">
+              <h2 id="calMonthTitle" class="cal-month-title">2027. 01</h2>
+              <button type="button" id="btnCalToday" class="btn-mini">오늘</button>
+            </div>
+            <button type="button" id="btnCalNext" class="cal-nav-btn" aria-label="다음 달">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+
+          <div class="cal-weekdays" aria-hidden="true">
+            <div class="cal-wd sun">일</div>
+            <div class="cal-wd">월</div>
+            <div class="cal-wd">화</div>
+            <div class="cal-wd">수</div>
+            <div class="cal-wd">목</div>
+            <div class="cal-wd">금</div>
+            <div class="cal-wd sat">토</div>
+          </div>
+
+          <div id="calDaysGrid" class="cal-days-grid" role="grid" aria-label="월간 매각기일"></div>
+
+          <div class="cal-legend" style="flex-wrap:wrap;gap:8px;">
+            <span class="legend-item"><span class="legend-dot dot-today"></span>오늘</span>
+            <span class="legend-item"><span class="legend-dot dot-holiday"></span>휴일</span>
+            <span class="legend-item"><span class="legend-count-sample">(N)</span>진행건수</span>
+            <span class="legend-item" style="color:#15803d;font-weight:700;">🟢 낙찰대길</span>
+            <span class="legend-item" style="color:#1d4ed8;font-weight:700;">🔵 이전·계약길일</span>
+            <span class="legend-item" style="color:#b91c1c;font-weight:700;">🔴 흉일·주의</span>
+          </div>
+        </section>
+
+        <!-- Right Card: Selected Date Saju Verdict + Ownership Transfer + Court/Region Breakdown -->
+        <section class="calendar-detail-card">
+          <div class="cal-detail-header">
+            <div>
+              <h3 id="calSelectedDateTitle" class="cal-selected-title">2026. 12. 28 (오늘)</h3>
+              <p id="calSelectedDateSub" class="cal-selected-sub">해당 매각기일의 사주 길흉·소유권이전 일정 및 법원·지역별 진행 물건입니다.</p>
+            </div>
+            <div class="cal-mode-toggle" role="group" aria-label="분류 기준">
+              <button type="button" class="mode-pill active" data-cal-mode="court">법원</button>
+              <button type="button" class="mode-pill" data-cal-mode="region">지역</button>
+            </div>
+          </div>
+
+          <div id="calSajuDayCard" style="margin-bottom:12px;"></div>
+
+          <div id="calBreakdownList" class="cal-breakdown-box">
+            <div class="cal-empty">일정 데이터를 불러오는 중입니다...</div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <!-- ==================== VIEW 2.5: 사주 맞춤 땅·부동산 추천 ==================== -->
+    <div id="sajuView" class="portal-view hidden" aria-label="내 사주 맞춤 땅·부동산 찾기"></div>
+    <!-- ==================== VIEW 3: 마당 스타일 풀페이지 3컬럼 물건 상세 ==================== -->
+    <div id="detailPageView" class="portal-view hidden" aria-label="물건 상세 권리분석">
+      <div class="detail-page-topbar">
+        <button type="button" id="btnBackFromDetail" class="btn btn-outline btn-sm detail-back-btn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>← 목록으로 돌아가기</span>
+        </button>
+        <div id="detailBreadcrumb" class="detail-breadcrumb">홈 &gt; 물건검색 &gt; 상세보기</div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="btnSyncCourtDocsDetail" class="btn btn-outline btn-sm" title="대법원 법원경매정보에서 이 사건의 매각물건명세서·현황조사서·감정평가서와 현황사진을 즉시 자동 수집해 로컬에 저장합니다">📄 대법원 서류·사진 자동 가져오기</button>
+          <button type="button" id="btnAiReportDetail" class="btn btn-outline btn-sm" title="SiliconFlow / Cohere / Gemini 무료 AI 키로 이 물건의 심층 권리분석 리포트를 생성합니다">🤖 AI 심층 권리분석</button>
+          <button type="button" id="btnGovEnrichDetail" class="btn btn-primary btn-sm" title="브이월드·건축물대장·토지특성·국토부 실거래가 공공 API로 현재 물건을 실시간 보강합니다">공공데이터 실조회</button>
+          <span class="detail-esc-hint">ESC 키로 목록 복귀</span>
+        </div>
+      </div>
+
+      <div id="detailPageBody" class="madang-detail-layout">
+        <div class="cal-empty">상세 권리분석을 불러오는 중입니다...</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Legal Compliance & Data Attribution Footer -->
+  <footer id="legalDisclaimerFooter" style="margin:24px auto 28px;max-width:1440px;padding:14px 20px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;line-height:1.65;background:#f8fafc;border-radius:10px;">
+    <div style="font-weight:700;color:#334155;margin-bottom:4px;">⚖️ 법적 고지 및 면책 안내 (정보 리서치 보조 도구)</div>
+    <div>본 플랫폼이 제공하는 경·공매 요약, 등급 지표, AI 분석 및 판례 참조는 공개된 공공데이터·사용자 제공 서류의 <strong>단순 정보 정리 및 리서치 보조 자료</strong>이며, <strong>변호사법상 법률 자문·법률사무·권리분석 감정서·수익 보증이 아닙니다.</strong></div>
+    <div>실제 입찰 전 반드시 <strong>등기부등본·매각물건명세서(공매재산명세서)·현황조사서 원본 열람 및 현장 임장</strong>을 진행하시고, 특수권리·인수 여부 등 최종 법적 판단은 변호사·법무사·개업공인중개사 등 자격 전문가의 검토를 거치시기 바랍니다.</div>
+    <div style="margin-top:4px;font-size:11px;color:#94a3b8;">데이터 출처: 온비드 공공데이터포털 Open API · 국토교통부 VWorld / 국가공간정보 정비구역(LSMD_CONT_UD602) · 법제처 OPEN LAW · 대한민국 법원 공개정보 (개인 리서치용 로컬 모드)</div>
+  </footer>
+
+  <!-- Free API Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsModalTitle">무료 API &amp; 로컬 엔진 설정</h2>
+          <p class="modal-sub">API 키가 없어도 100% 무료 규칙 엔진으로 정상 작동합니다. 필요 시 무료 티어 키만 선택 입력하세요.</p>
+        </div>
+        <button type="button" id="btnCloseSettings" class="icon-btn" aria-label="닫기">&times;</button>
+      </div>
+
+      <form id="settingsForm" class="modal-body">
+        <div class="form-field">
+          <div class="form-label-row">
+            <label for="inputGeminiKey">Google Gemini API 키 (선택)</label>
+            <span id="badgeGeminiStatus" class="status-pill status-off">미등록</span>
+          </div>
+          <input type="password" id="inputGeminiKey" placeholder="AIza... (변경 시에만 입력, 비워두면 기존 값 유지)" autocomplete="off" />
+          <p class="field-help">무료 티어(5 RPM) 보호를 위해 15초 쿨다운 레이트 리미터가 자동 적용됩니다.</p>
+        </div>
+
+        <div class="form-field">
+          <div class="form-label-row">
+            <label for="inputRateLimit">Gemini 호출 최소 간격 (초)</label>
+          </div>
+          <input type="number" id="inputRateLimit" min="5" max="120" step="1" value="15" />
+          <p class="field-help">기본값 15초 (무료 한도 초과 429 오류 방지, 오류 시 규칙 엔진으로 자동 폴백).</p>
+        </div>
+
+        <div class="form-field">
+          <div class="form-label-row">
+            <label for="inputOnbidKey">공공데이터포털 통합 API 키 (온비드·건축물대장·토지특성·실거래가)</label>
+            <span id="badgeOnbidStatus" class="status-pill status-off">미등록 (데모 모드)</span>
+          </div>
+          <input type="password" id="inputOnbidKey" placeholder="data.go.kr 일반 인증키(Decoding) 1개로 5종 공공 API 통합 연동" autocomplete="off" />
+          <p class="field-help">공공데이터포털(data.go.kr)에서 캠코 공매물건·건축물대장·토지특성·국토부 실거래가 활용신청 후 Decoding 키 1개만 입력하세요.</p>
+        </div>
+
+        <div class="form-field">
+          <div class="form-label-row">
+            <label for="inputVworldKey">브이월드(VWorld) 공간정보 API 키 (좌표·19자리 PNU)</label>
+            <span id="badgeVworldStatus" class="status-pill status-off">미등록</span>
+          </div>
+          <input type="password" id="inputVworldKey" placeholder="vworld.kr 무료 오픈API 인증키" autocomplete="off" />
+          <p class="field-help">전국 주소의 정확한 위경도 좌표와 19자리 PNU(토지이음 직결)를 자동 조회합니다.</p>
+        </div>
+
+        <div class="form-field">
+          <div class="form-label-row">
+            <label for="inputKakaoMapKey">카카오맵 JS API 키 (선택)</label>
+            <span id="badgeKakaoStatus" class="status-pill status-off">미등록</span>
+          </div>
+          <input type="password" id="inputKakaoMapKey" placeholder="Kakao Developers JavaScript 키" autocomplete="off" />
+          <p class="field-help">developers.kakao.com 무료 발급 후 플랫폼(Web) 도메인에 <code>http://localhost:8765</code> 및 <code>http://127.0.0.1:8765</code>를 등록하세요 — 미입력 시 VWorld 무료 지도 자동 사용</p>
+        </div>
+
+        <div class="form-field">
+          <div class="form-label-row">
+            <label for="inputSeoulKey">서울열린데이터광장 API 키 (재개발·재건축 최신화)</label>
+            <span id="badgeSeoulStatus" class="status-pill status-off">미등록</span>
+          </div>
+          <input type="password" id="inputSeoulKey" placeholder="data.seoul.go.kr 인증키" autocomplete="off" />
+          <p class="field-help">서울시 정비사업 현황 최신화에 사용됩니다.</p>
+        </div>
+
+        <div class="form-field">
+          <div class="label-row">
+            <label for="inputMadangsKey">경매마당 API 키 (선택/유료 — 마당 PLUS 멤버십 전용, 미입력 시 0원 투입함+파산+온비드로 정상 작동)</label>
+            <span id="badgeMadangsStatus" class="status-pill status-off">미등록</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="password" id="inputMadangsKey" placeholder="api.madangs.com 에서 발급받은 API 키 입력" autocomplete="off" style="flex:1;" />
+            <button type="button" id="btnTestMadangs" class="btn btn-outline btn-sm">연결 테스트</button>
+          </div>
+          <p id="madangsTestMsg" class="field-help">(선택/유료 — 마당 PLUS 멤버십 전용, 미입력 시 0원 투입함+파산+온비드로 정상 작동) · 발급: <a href="https://api.madangs.com" target="_blank" rel="noopener noreferrer">api.madangs.com ↗</a></p>
+        </div>
+
+        <div class="form-field" style="display:grid;grid-template-columns:1fr 140px;gap:10px;">
+          <div>
+            <label for="inputMadangsRegions">대법원 경매 수집 대상 시·도 (쉼표 구분, 비우면 전국)</label>
+            <input type="text" id="inputMadangsRegions" placeholder="예: 서울,경기,인천" autocomplete="off" />
+          </div>
+          <div>
+            <label for="inputMadangsMaxItems">1회 최대 수집 건수</label>
+            <input type="number" id="inputMadangsMaxItems" min="10" max="200" step="10" value="50" />
+          </div>
+        </div>
+
+        <div class="info-box">
+          <div class="info-box-row">
+            <span class="info-key">법제처 OPEN LAW MCP</span>
+            <div class="info-val-actions">
+              <code id="txtOpenLawUrl">https://www.law.go.kr/lawmcp</code>
+              <a id="linkOpenLawMcp" href="https://www.law.go.kr/lawmcp" target="_blank" rel="noopener noreferrer" class="btn-mini">열기 ↗</a>
+            </div>
+          </div>
+          <div class="info-box-row">
+            <span class="info-key">로컬 투입함 폴더</span>
+            <code id="txtDropboxDir" class="path-code">-</code>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnCancelSettings" class="btn btn-outline">취소</button>
+          <button type="submit" id="btnSaveSettings" class="btn btn-primary">설정 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Madang-Style Unified Report & Inline PDF Viewer Modal -->
+  <div id="photoLightbox" class="photo-lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="물건 통합 리포트 뷰어">
+    <div class="photo-lightbox-shell">
+      <div class="lightbox-main-col">
+        <div class="lightbox-topbar">
+          <div class="lightbox-title-wrap">
+            <span id="lightboxCaseBadge" class="lightbox-case-badge"></span>
+            <h2 id="lightboxTitle" class="lightbox-title">물건 사진</h2>
+          </div>
+          <div id="lightboxCounter" class="lightbox-counter-pill">0 / 0</div>
+          <button type="button" id="btnCloseLightbox" class="lightbox-close-btn" aria-label="뷰어 닫기">&times;</button>
+        </div>
+
+        <!-- MODE 1: Photo Lightbox -->
+        <div id="lightboxPhotoPanel" class="lightbox-mode-panel">
+          <div class="lightbox-stage-wrap">
+            <button type="button" id="btnLightboxPrev" class="lightbox-nav-btn prev" aria-label="이전 사진">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+
+            <div id="lightboxViewport" class="lightbox-viewport">
+              <img id="lightboxMainImg" class="lightbox-main-img hidden" src="" alt="물건 사진" />
+              <div id="lightboxEmptyState" class="lightbox-empty-state hidden">
+                <div id="lightboxEmptySvg" class="lightbox-empty-svg"></div>
+                <p class="lightbox-empty-title">등록된 현장 사진이 없습니다</p>
+                <p class="lightbox-empty-sub">현장 사진(JPG/PNG/WEBP) 또는 감정평가서 PDF를 선택하면 사진을 자동으로 추출해 표시합니다.</p>
+                <button type="button" id="btnLightboxEmptyUpload" class="btn btn-primary">
+                  + 사진 / 감정평가서 PDF 사진추출
+                </button>
+              </div>
+            </div>
+
+            <button type="button" id="btnLightboxNext" class="lightbox-nav-btn next" aria-label="다음 사진">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+
+            <div id="lightboxZoomBar" class="lightbox-zoom-bar" role="group" aria-label="사진 확대 축소">
+              <button type="button" id="btnLightboxZoomOut" class="lightbox-zoom-btn" title="축소 (-)" aria-label="축소">−</button>
+              <span id="lightboxZoomPct" class="lightbox-zoom-pct">100%</span>
+              <button type="button" id="btnLightboxZoomIn" class="lightbox-zoom-btn" title="확대 (+)" aria-label="확대">+</button>
+              <span class="lightbox-zoom-sep" aria-hidden="true"></span>
+              <button type="button" id="btnLightboxZoomReset" class="lightbox-zoom-btn" title="원래 크기 (0)" aria-label="원래 크기로 초기화">↺</button>
+            </div>
+          </div>
+
+          <div id="lightboxThumbStrip" class="lightbox-thumb-strip" role="listbox" aria-label="사진 썸네일 목록"></div>
+        </div>
+
+        <!-- MODE 2: Inline Nearby Properties Map -->
+        <div id="lightboxMapPanel" class="lightbox-mode-panel hidden">
+          <div class="lb-map-toolbar">
+            <div class="lb-map-toolbar-left">
+              <span class="lb-map-badge-subject">● 본건</span>
+              <span id="lightboxMapMeta" class="lb-map-meta">본건 위치 및 인근 진행물건</span>
+            </div>
+            <div class="lb-map-toolbar-right">
+              <button type="button" id="btnLightboxMapRecenter" class="lb-tool-btn">본건 중심</button>
+              <button type="button" id="btnLightboxMapFullTab" class="lb-tool-btn lb-tool-btn-primary">전체 지도검색 ↗</button>
+            </div>
+          </div>
+          <div id="lightboxInlineMapCanvas" class="lb-inline-map-canvas" aria-label="본건 및 인근 진행물건 지도"></div>
+        </div>
+
+        <!-- MODE 3: Inline PDF Document Viewer -->
+        <div id="lightboxDocPanel" class="lightbox-mode-panel hidden">
+          <div class="lb-doc-toolbar">
+            <div class="lb-doc-toolbar-left">
+              <span id="lightboxDocTypeBadge" class="lb-doc-type-badge">매각물건명세서</span>
+              <select id="lightboxDocSelect" class="lb-doc-select hidden" aria-label="문서 파일 선택"></select>
+              <span id="lightboxDocFilename" class="lb-doc-filename">등록된 PDF 없음</span>
+            </div>
+            <div class="lb-doc-toolbar-right">
+              <a id="btnLightboxDocNewTab" class="lb-tool-btn hidden" href="#" target="_blank" rel="noopener noreferrer">새창 열기 ↗</a>
+              <a id="btnLightboxDocDownload" class="lb-tool-btn hidden" href="#" download>다운로드 ↓</a>
+              <button type="button" id="btnLightboxDocUpload" class="lb-tool-btn lb-tool-btn-accent">+ 이 문서 PDF 올리기</button>
+            </div>
+          </div>
+
+          <div id="lightboxDocBody" class="lb-doc-body">
+            <iframe id="lightboxPdfFrame" class="pdf-embed-frame hidden" src="" title="문서 PDF 뷰어"></iframe>
+
+            <div id="lightboxDocEmpty" class="lb-doc-empty hidden">
+              <div id="lightboxDocDropzone" class="lb-doc-dropzone" tabindex="0" role="button" aria-label="문서 PDF 업로드">
+                <div class="lb-doc-drop-icon" aria-hidden="true">📄</div>
+                <h3 id="lightboxDocEmptyTitle" class="lb-doc-empty-title">등록된 문서 PDF가 없습니다</h3>
+                <p id="lightboxDocEmptyDesc" class="lb-doc-empty-desc">PDF를 올리면 이 화면에서 바로 보고 내부 사진도 자동 추출됩니다.</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;">
+                  <a id="btnLightboxDocDirectLink" class="btn btn-primary hidden" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">📄 대법원 감정평가서 원문 바로 열기 ↗</a>
+                  <button type="button" id="btnLightboxDocEmptyUpload" class="btn btn-outline">+ 이 문서 PDF 올리기</button>
+                </div>
+              </div>
+
+              <div id="lightboxDocRawWrap" class="lb-doc-raw-wrap hidden">
+                <div class="lb-doc-raw-head">
+                  <span id="lightboxDocRawTitle">추출된 원문 텍스트 미리보기</span>
+                  <span class="lb-doc-raw-badge">PDF 미첨부 · 원문 요약</span>
+                </div>
+                <pre id="lightboxDocRawText" class="lb-doc-raw-pre"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside id="lightboxSidebar" class="lightbox-sidebar" aria-label="통합 리포트 뷰어 메뉴 및 외부 바로가기"></aside>
+    </div>
+
+    <input type="file" id="lightboxPhotoFileInput" accept=".jpg,.jpeg,.png,.webp,.pdf" hidden />
+    <input type="file" id="lightboxDocFileInput" accept=".pdf,.txt" hidden />
+  </div>
+
+  <!-- Court Auction & Bankruptcy 1-Click Bridge Modal -->
+  <div id="bridgeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bridgeModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="bridgeModalTitle">대법원 경매 · 파산자재산 1클릭 연동</h2>
+          <p class="modal-sub">보안문자·차단 없이 합법적으로 대법원 경매와 파산관재인 매각 공고를 내 앱으로 1초 만에 가져옵니다.</p>
+        </div>
+        <button type="button" id="btnCloseBridge" class="icon-btn" aria-label="닫기">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-box" style="margin-bottom:14px;border:1px solid #bfdbfe;background:#eff6ff;">
+          <div style="font-weight:800;margin-bottom:6px;color:#1e3a8a;">방법 0) 로컬 0원 대법원 자동 수집 (안전 저속 모드) + 법원 파산공고</div>
+          <p class="field-help" style="margin-bottom:10px;color:#334155;">별도 유료 API 키 없이 대법원 경매정보(안전 저속 모드)와 법원 회생·파산 자산매각 공고게시판(첨부 PDF 자동 해독)을 증분 수집합니다.</p>
+          <div style="display:grid;grid-template-columns:1fr 150px;gap:10px;margin-bottom:10px;">
+            <div class="control-item">
+              <label for="syncCourtRegionSelect">대법원 자동 수집 지역</label>
+              <select id="syncCourtRegionSelect">
+                <option value="서울" selected>서울</option>
+                <option value="전국">전국(권역 순차)</option>
+                <option value="경기">경기</option>
+                <option value="인천">인천</option>
+                <option value="부산">부산</option>
+                <option value="서울,경기">서울,경기</option>
+                <option value="대구">대구</option>
+                <option value="대전">대전</option>
+                <option value="강원">강원</option>
+              </select>
+            </div>
+            <div class="control-item">
+              <label for="syncCourtMaxItems">1회 최대 수집 건수</label>
+              <input id="syncCourtMaxItems" type="number" min="5" max="500" value="200" style="width:100%;padding:6px 8px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);font-size:12.5px;" />
+            </div>
+          </div>
+          <div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#0f172a;cursor:pointer;">
+              <input type="checkbox" id="chkCourtAutoFillAll" />
+              <span>선택 지역(또는 전국) 전체 끝까지 자동 채우기 (배치 간 35초 안전 휴식 · 캡차 시 즉시 중단)</span>
+            </label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" id="btnRunCourtBankruptcySync" class="btn btn-primary btn-sm">🚀 지금 즉시 대법원+파산 수집 시작</button>
+            <button type="button" id="btnPauseCourtSync" class="btn btn-outline btn-sm hidden" style="color:#b91c1c;border-color:#fca5a5;">⏸ 일시정지</button>
+          </div>
+          <div id="syncLiveStatusBox" class="sync-live-box hidden"></div>
+        </div>
+
+        <div class="info-box" style="margin-bottom:14px;">
+          <div style="font-weight:700;margin-bottom:6px;color:#0f172a;">방법 1) 1클릭 북마크 버튼 (수동 보강용)</div>
+          <p class="field-help" style="margin-bottom:10px;">아래 파란 버튼을 마우스로 끌어 브라우저 <strong>북마크바</strong>에 올려두세요. 대법원 경매나 파산 공고를 보다가 그 버튼만 1번 누르면 자동으로 사건 분석·좌표/PNU·등기분석까지 내 앱에 등록됩니다!</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <a id="bookmarkletLink" href="#" class="btn btn-primary btn-sm" style="cursor:grab;text-decoration:none;">📥 내 경매앱으로 보내기</a>
+            <a href="https://www.courtauction.go.kr" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">대법원 경매 열기 ↗</a>
+            <a href="https://www.scourt.go.kr" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">대법원 파산공고 열기 ↗</a>
+          </div>
+        </div>
+
+        <form id="bridgePasteForm">
+          <div class="form-field">
+            <label for="bridgePasteTitle">방법 2) 공고/사건 내용 바로 붙여넣기 (대법원 · 파산자재산 공용)</label>
+            <input type="text" id="bridgePasteTitle" placeholder="제목 또는 사건번호 (예: 2026타경12345 또는 서울회생법원 파산자재산 매각)" style="margin-bottom:8px;" />
+            <textarea id="bridgePasteText" rows="6" placeholder="대법원 경매 또는 파산관재인 매각 공고 화면에서 Ctrl+A → Ctrl+C 후 여기에 붙여넣으세요..." style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;resize:vertical;"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" id="btnCancelBridge" class="btn btn-outline">닫기</button>
+            <button type="submit" id="btnSubmitBridge" class="btn btn-primary">즉시 분석 및 등록</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/road_badge_module.js?v=madang19"></script>
+  <script src="/static/redev_map.js?v=madang10"></script>
+  <script src="/static/photo_viewer_enhancer.js?v=madang10"></script>
+  <script src="/static/precision_filter.js?v=madang45"></script>
+  <script src="/static/missgo_map.js?v=madang33"></script>
+  <script src="/static/saju_land.js?v=madang44"></script>
+  <script src="/static/app.js?v=madang50"></script>
+</body>
+</html>

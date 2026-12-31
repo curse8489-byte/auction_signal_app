@@ -1,0 +1,34 @@
+# Secrets & local environment
+.env
+.env.local
+.env.*.local
+
+# Local databases & large scraped caches
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/*.sqlite-*
+data/photos/
+data/docs/
+data/court_docs/
+data/onbid_docs/
+data/bankruptcy_docs/
+data/thumbs/
+data/road_audit_cache/
+data/law_cache/
+
+# Private raw source folders & local backups
+갈매기/
+경매_투입함/
+구역경계_투입함/
+_backup_*/
+
+# Python / OS / IDE artifacts
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+node_modules/
+.DS_Store
+Thumbs.db
