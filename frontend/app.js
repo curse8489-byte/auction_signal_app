@@ -5428,10 +5428,11 @@
     const showRawPreview = Boolean(prop.raw_text && String(prop.raw_text).trim())
       && (docType === '매각물건명세서' || docType === '현황조사서');
     // Raw extracted text preview disabled per user preference (show clean PDF viewer or empty upload box)
-    // Exception: for 건축물대장, auto-load live FREE official MOLIT Building Ledger (data.go.kr)!
+    // For 건축물대장: hide empty dropzone and display official MOLIT Building Ledger table cleanly!
     if (docType === '건축물대장' && prop && prop.id) {
+      el.lightboxDocEmpty.classList.add('hidden');
       el.lightboxDocRawTitle.textContent = '🏢 국토부 공식 건축물대장 표제부 (실시간 무료 조회)';
-      el.lightboxDocRawText.textContent = '국토교통부 건축물대장정보 API에서 표제부를 불러오는 중...';
+      el.lightboxDocRawText.innerHTML = '<div style="padding:14px;color:#475569;">국토교통부 건축물대장정보 API에서 표제부를 불러오는 중...</div>';
       el.lightboxDocRawWrap.classList.remove('hidden');
       const targetPropId = prop.id;
       apiFetch(`/api/properties/${targetPropId}/building-ledger`)
@@ -5446,14 +5447,35 @@
             el.lightboxDocRawText.textContent = res.message || '해당 필지에 등재된 건축물대장 표제부가 없습니다 (토지·나대지).';
             return;
           }
-          const lines = blds.map((b, i) => [
-            `[${i + 1}] ${b.bld_name || '주건축물'} (${b.main_purpose || '-'})`,
-            `  - 구조 / 층수: ${b.structure || '-'} / ${b.floors || '-'}`,
-            `  - 대지면적 / 연면적: ${Number(b.plat_area_m2 || 0).toLocaleString()}㎡ / ${Number(b.tot_area_m2 || 0).toLocaleString()}㎡`,
-            `  - 건폐율 / 용적률: ${b.bc_rat || 0}% / ${b.vl_rat || 0}%`,
-            `  - 사용승인일: ${b.use_apr_day || '-'}`,
-          ].join('\n'));
-          el.lightboxDocRawText.textContent = lines.join('\n\n');
+          const cardsHtml = blds.map((b, i) => `
+            <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:14px 16px;margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1.5px solid #1e3a8a;padding-bottom:6px;">
+                <strong style="font-size:14px;color:#0f172a;">[${i + 1}] ${escapeHtml(b.bld_name || '주건축물')}</strong>
+                <span style="font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eff6ff;color:#1d4ed8;">${escapeHtml(b.main_purpose || '-')}</span>
+              </div>
+              <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                <tr>
+                  <th style="width:18%;background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">주용도</th>
+                  <td style="width:32%;border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.main_purpose || '-')}</td>
+                  <th style="width:18%;background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">구조</th>
+                  <td style="width:32%;border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.structure || '-')}</td>
+                </tr>
+                <tr>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">층수</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.floors || '-')}</td>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">사용승인일</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${escapeHtml(b.use_apr_day || '-')}</td>
+                </tr>
+                <tr>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">대지면적 / 연면적</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${Number(b.plat_area_m2 || 0).toLocaleString()}㎡ / <strong>${Number(b.tot_area_m2 || 0).toLocaleString()}㎡</strong></td>
+                  <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:6px 8px;text-align:left;">건폐율 / 용적률</th>
+                  <td style="border:1px solid #e2e8f0;padding:6px 8px;">${b.bc_rat || 0}% / ${b.vl_rat || 0}%</td>
+                </tr>
+              </table>
+            </div>
+          `).join('');
+          el.lightboxDocRawText.innerHTML = cardsHtml;
         })
         .catch(() => {
           if (state.lightbox.open && state.lightbox.propId === targetPropId && state.lightbox.docType === '건축물대장') {
