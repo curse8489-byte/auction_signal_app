@@ -5428,9 +5428,9 @@
     const showRawPreview = Boolean(prop.raw_text && String(prop.raw_text).trim())
       && (docType === '매각물건명세서' || docType === '현황조사서');
     // Raw extracted text preview disabled per user preference (show clean PDF viewer or empty upload box)
-    // For 건축물대장: hide empty dropzone and display official MOLIT Building Ledger table cleanly!
+    // For 건축물대장: hide only the inner dropzone (keep parent lightboxDocEmpty visible so lightboxDocRawWrap renders!)
     if (docType === '건축물대장' && prop && prop.id) {
-      el.lightboxDocEmpty.classList.add('hidden');
+      if (el.lightboxDocDropzone) el.lightboxDocDropzone.classList.add('hidden');
       el.lightboxDocRawTitle.textContent = '🏢 국토부 공식 건축물대장 표제부 (실시간 무료 조회)';
       el.lightboxDocRawText.innerHTML = '<div style="padding:14px;color:#475569;">국토교통부 건축물대장정보 API에서 표제부를 불러오는 중...</div>';
       el.lightboxDocRawWrap.classList.remove('hidden');
@@ -5483,6 +5483,7 @@
           }
         });
     } else {
+      if (el.lightboxDocDropzone) el.lightboxDocDropzone.classList.remove('hidden');
       el.lightboxDocRawWrap.classList.add('hidden');
     }
   }
