@@ -5279,10 +5279,39 @@
 
     const showRawPreview = Boolean(prop.raw_text && String(prop.raw_text).trim())
       && (docType === '매각물건명세서' || docType === '현황조사서');
-    if (showRawPreview) {
-      el.lightboxDocRawTitle.textContent = `[${docType}] 추출된 원문 텍스트 미리보기`;
-      el.lightboxDocRawText.textContent = String(prop.raw_text).replace(/<!--[\s\S]*?-->/g, '');
+    // Raw extracted text preview disabled per user preference (show clean PDF viewer or empty upload box)
+    // Exception: for 건축물대장, auto-load live FREE official MOLIT Building Ledger (data.go.kr)!
+    if (docType === '건축물대장' && prop && prop.id) {
+      el.lightboxDocRawTitle.textContent = '🏢 국토부 공식 건축물대장 표제부 (실시간 무료 조회)';
+      el.lightboxDocRawText.textContent = '국토교통부 건축물대장정보 API에서 표제부를 불러오는 중...';
       el.lightboxDocRawWrap.classList.remove('hidden');
+      const targetPropId = prop.id;
+      apiFetch(`/api/properties/${targetPropId}/building-ledger`)
+        .then((res) => {
+          if (!state.lightbox.open || state.lightbox.propId !== targetPropId || state.lightbox.docType !== '건축물대장') return;
+          if (!res || !res.ok) {
+            el.lightboxDocRawText.textContent = (res && res.reason) || '건축물대장 정보를 불러오지 못했습니다.';
+            return;
+          }
+          const blds = Array.isArray(res.buildings) ? res.buildings : [];
+          if (!blds.length) {
+            el.lightboxDocRawText.textContent = res.message || '해당 필지에 등재된 건축물대장 표제부가 없습니다 (토지·나대지).';
+            return;
+          }
+          const lines = blds.map((b, i) => [
+            `[${i + 1}] ${b.bld_name || '주건축물'} (${b.main_purpose || '-'})`,
+            `  - 구조 / 층수: ${b.structure || '-'} / ${b.floors || '-'}`,
+            `  - 대지면적 / 연면적: ${Number(b.plat_area_m2 || 0).toLocaleString()}㎡ / ${Number(b.tot_area_m2 || 0).toLocaleString()}㎡`,
+            `  - 건폐율 / 용적률: ${b.bc_rat || 0}% / ${b.vl_rat || 0}%`,
+            `  - 사용승인일: ${b.use_apr_day || '-'}`,
+          ].join('\n'));
+          el.lightboxDocRawText.textContent = lines.join('\n\n');
+        })
+        .catch(() => {
+          if (state.lightbox.open && state.lightbox.propId === targetPropId && state.lightbox.docType === '건축물대장') {
+            el.lightboxDocRawText.textContent = '건축물대장 실시간 조회에 실패했습니다. PDF를 직접 올리실 수 있습니다.';
+          }
+        });
     } else {
       el.lightboxDocRawWrap.classList.add('hidden');
     }

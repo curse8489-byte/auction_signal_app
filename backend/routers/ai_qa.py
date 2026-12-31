@@ -6,7 +6,7 @@ import asyncio
 import os
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.ai_analyst import generate_ai_report
@@ -104,3 +104,15 @@ async def api_property_ask_ai(prop_id: int, payload: PropertyAskRequest) -> dict
         payload.history,
         vworld_key=vworld_key,
     )
+
+
+@router.get("/{prop_id}/building-ledger")
+def api_property_building_ledger(prop_id: int, refresh: bool = Query(default=False)) -> dict[str, Any]:
+    """Free official MOLIT Building Ledger (표제부) lookup via data.go.kr DATA_GO_KR_KEY."""
+    from backend.building_ledger import fetch_building_ledger
+
+    prop = get_property(prop_id)
+    if not prop:
+        raise HTTPException(status_code=404, detail="물건을 찾을 수 없습니다.")
+    data_key = _get_key("data_go_kr_key", "DATA_GO_KR_KEY") or _get_key("onbid_api_key", "ONBID_API_KEY")
+    return fetch_building_ledger(prop, api_key=data_key, force_refresh=refresh)

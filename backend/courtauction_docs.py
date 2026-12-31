@@ -985,68 +985,6 @@ def sync_court_docs_for_property(
                 except Exception as exc:
                     doc_results["감정평가서"] = {"saved": False, "reason": f"감정평가서 조회 오류: {exc}"}
 
-            # 5-b. Fallback: When kapanet blocks raw PDF download (or skip_kapanet=True),
-            # honestly generate a crisp Madang-style A4 감정평가 요약서 PDF from official Court + VWorld data!
-            if not doc_results["감정평가서"].get("saved"):
-                try:
-                    out_pdf = case_dir / "감정평가요약서.pdf"
-                    appr_p = int(prop.get("appraisal_price") or 0)
-                    min_p = int(prop.get("min_price") or 0)
-                    ratio_pct = f"{round((min_p / appr_p) * 100, 1)}%" if (appr_p > 0 and min_p > 0) else "-"
-                    land_m2 = float(prop.get("land_area_m2") or 0)
-                    bldg_m2 = float(prop.get("building_area_m2") or 0)
-                    base_m2 = bldg_m2 if bldg_m2 > 0 else land_m2
-                    unit_m2 = f"{int(appr_p / base_m2):,}원/㎡ (평당 약 {int((appr_p / base_m2) * 3.3058):,}원)" if (appr_p > 0 and base_m2 > 0) else "-"
-                    slope_val = prop.get("slope_deg")
-                    slope_txt = f"{slope_val}°" if slope_val is not None else "미조회"
-                    lu_zones = prop.get("land_use_zones")
-                    lu_txt = ", ".join(lu_zones[:6]) if isinstance(lu_zones, list) and lu_zones else (str(lu_zones or "-")[:120] or "-")
-
-                    appr_rows = [
-                        [{"tag": "TH", "text": "사건번호 / 물건번호"}, {"tag": "TD", "text": f"{lookup['srn_sa_no']} (물건번호 {lookup['maemul_ser']})"}],
-                        [{"tag": "TH", "text": "관할법원"}, {"tag": "TD", "text": lookup["court_name"]}],
-                        [{"tag": "TH", "text": "소재지 (물건종류)"}, {"tag": "TD", "text": f"{prop.get('address') or '-'} ({prop.get('property_type') or '-'})"}],
-                        [{"tag": "TH", "text": "감정평가액 / 감정일"}, {"tag": "TD", "text": f"{appr_p:,}원  (감정일: {prop.get('appraisal_date') or '법원 공고 기준'})"}],
-                        [{"tag": "TH", "text": "현재 최저매각가격"}, {"tag": "TD", "text": f"{min_p:,}원  (최저가율 {ratio_pct} · 유찰 {int(prop.get('fail_count') or 0)}회)"}],
-                        [{"tag": "TH", "text": "면적 (토지 / 건물)"}, {"tag": "TD", "text": f"토지 {land_m2:,.2f}㎡ ({land_m2 * 0.3025:,.1f}평)  /  건물 {bldg_m2:,.2f}㎡ ({bldg_m2 * 0.3025:,.1f}평)"}],
-                        [{"tag": "TH", "text": "감정 단가 (참고)"}, {"tag": "TD", "text": unit_m2}],
-                        [{"tag": "TH", "text": "용도지역 · 지구"}, {"tag": "TD", "text": f"{prop.get('prpos_area') or '-'} / {lu_txt}"}],
-                        [{"tag": "TH", "text": "도로접면 · 지형/경사"}, {"tag": "TD", "text": f"도로: {prop.get('road_status') or '정보 미기재'} ({prop.get('road_side_raw') or '-'})  |  지형: {prop.get('topo_height') or '-'}·{prop.get('topo_shape') or '-'} (경사 {slope_txt})"}],
-                        [{"tag": "TH", "text": "안내 사항"}, {"tag": "TD", "text": "한국감정평가사협회 보안 뷰어(ca.kapanet.or.kr) 자동조회 제한으로 대법원·국토부 공식 데이터 기반 요약서를 먼저 제공합니다. 원본 감정평가서 PDF를 내려받아 올리시면 즉시 원본으로 교체됩니다."}],
-                    ]
-                    appr_blocks: list[dict[str, Any]] = [
-                        {"type": "heading", "text": "1. 감정평가 핵심 요약 (대법원 · 국토부 VWorld 공식 데이터 기준)"},
-                        {"type": "table", "rows": appr_rows},
-                    ]
-                    if dxdy_summary:
-                        appr_blocks.append({"type": "heading", "text": "2. 매각기일 · 유찰 회차별 가격 추이"})
-                        appr_blocks.append({"type": "table", "rows": [[{"tag": "TH", "text": "회차 내역"}, {"tag": "TD", "text": dxdy_summary}]]})
-
-                    appr_html = _build_clean_a4_html(
-                        f"감정평가 요약서 ({lookup['srn_sa_no']})",
-                        f"{lookup['court_name']} · 물건번호 {lookup['maemul_ser']} · {prop.get('address', '')} (공식 데이터 요약본)",
-                        {"blocks": appr_blocks},
-                    )
-                    if _render_html_to_pdf(ctx, f"감정평가 요약서 ({lookup['srn_sa_no']})", appr_html, out_pdf, is_full_doc=True):
-                        doc_results["감정평가서"] = {
-                            "saved": True,
-                            "summary_only": True,
-                            "viewer_url": appraisal_viewer_url or COURTAUCTION_SEARCH_URL,
-                            "reason": "대법원·국토부 공식 데이터 기반 A4 감정평가 요약서 PDF 생성 완료",
-                        }
-                        saved_files.append({"filename": out_pdf.name, "size_bytes": out_pdf.stat().st_size, "type": "감정평가서"})
-                        add_property_document(
-                            prop_id,
-                            {
-                                "doc_type": "감정평가서",
-                                "filename": out_pdf.name,
-                                "url": f"/court-docs/{safe_key}/{out_pdf.name}",
-                            },
-                            db_path=db_path,
-                        )
-                except Exception as sum_exc:
-                    logger.warning("Failed to build appraisal summary PDF for prop_id=%s: %s", prop_id, sum_exc)
-
             browser.close()
     except Exception as exc:
         logger.exception("sync_court_docs_for_property failed for prop_id=%s", prop_id)
