@@ -5103,9 +5103,20 @@
         ? `${safeDocUrl}${safeDocUrl.includes('?') ? '&' : '?'}v=${cacheVer}`
         : '';
 
+      const rawCase = String((prop && prop.case_number) || '').trim();
+      const caseMatch = rawCase.match(/\d{4}[가-힣]+\d+/);
+      const caseToken = caseMatch ? caseMatch[0] : rawCase.replace(/[^0-9A-Za-z가-힣_-]+/g, '_').replace(/^_+|_+$/g, '');
+      const baseType = String(docType || '문서').replace(/[^0-9A-Za-z가-힣_-]+/g, '') || '문서';
+      const origName = String(activeDoc.filename || `${baseType}.pdf`);
+      const extMatch = origName.match(/(\.[A-Za-z0-9]{2,5})$/);
+      const ext = extMatch ? extMatch[1] : '.pdf';
+      const downloadFilename = (caseToken && !origName.includes(caseToken))
+        ? `${baseType}_${caseToken}${ext}`
+        : origName;
+
       el.btnLightboxDocNewTab.href = safeDocUrl || '#';
       el.btnLightboxDocDownload.href = safeDocUrl || '#';
-      el.btnLightboxDocDownload.setAttribute('download', activeDoc.filename || `${docType}.pdf`);
+      el.btnLightboxDocDownload.setAttribute('download', downloadFilename);
 
       const isPdf = String(activeDoc.url || activeDoc.filename || '').toLowerCase().endsWith('.pdf');
       const embedUrl = isPdf
