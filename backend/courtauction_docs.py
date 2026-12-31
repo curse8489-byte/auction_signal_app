@@ -450,6 +450,7 @@ def sync_court_docs_for_property(
             ctx = browser.new_context(
                 viewport={"width": 1440, "height": 900},
                 locale="ko-KR",
+                accept_downloads=True,
                 user_agent=(
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -711,7 +712,39 @@ def sync_court_docs_for_property(
                                 time.sleep(2.5)
                         except Exception:
                             pass
-                        if len(captured_pdfs) > before_pdf:
+
+                        # Try clicking the official [파일저장] button in ecfs.scourt.go.kr viewer to download the genuine original PDF!
+                        downloaded_original = False
+                        if len(captured_pdfs) == before_pdf:
+                            try:
+                                save_btn = None
+                                for btn_sel in (
+                                    "button:has-text('파일저장')",
+                                    "input[value='파일저장']",
+                                    "a:has-text('파일저장')",
+                                    "button:has-text('일괄저장')",
+                                ):
+                                    loc = np.locator(btn_sel).first
+                                    if loc.count() > 0 and loc.is_visible():
+                                        save_btn = loc
+                                        break
+                                if save_btn is not None:
+                                    try:
+                                        with np.expect_download(timeout=12000) as dl_info:
+                                            save_btn.click(timeout=4000)
+                                        dl = dl_info.value
+                                        dl.save_as(str(out_pdf))
+                                        if out_pdf.exists() and out_pdf.stat().st_size > 2000 and out_pdf.read_bytes()[:8].lstrip().startswith(b"%PDF-"):
+                                            downloaded_original = True
+                                            doc_results["매각물건명세서"] = {"saved": True, "reason": "대법원 전자기록 뷰어 [파일저장] 원본 PDF 저장"}
+                                    except Exception:
+                                        time.sleep(2.0)
+                            except Exception:
+                                pass
+
+                        if downloaded_original:
+                            pass
+                        elif len(captured_pdfs) > before_pdf:
                             out_pdf.write_bytes(captured_pdfs[-1][1])
                             doc_results["매각물건명세서"] = {"saved": True, "reason": "원본 PDF 스트림 저장"}
                         else:
