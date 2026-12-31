@@ -285,6 +285,7 @@ async def security_and_rate_limit_middleware(request: Request, call_next):
 from backend.core.logging_config import setup_commercial_logging
 from backend.core.middleware import register_commercial_guards
 from backend.routers.ai_qa import router as ai_qa_router
+from backend.routers.analytics import router as analytics_router
 from backend.routers.auth import router as auth_router
 from backend.routers.billing import router as billing_router
 from backend.routers.enrichment import router as enrichment_router, set_sync_busy_checker
@@ -296,6 +297,7 @@ set_sync_busy_checker(lambda: bool(_SYNC_STATE.get("running")))
 app.include_router(system_router)
 app.include_router(auth_router)
 app.include_router(billing_router)
+app.include_router(analytics_router)
 app.include_router(ai_qa_router)
 app.include_router(enrichment_router)
 

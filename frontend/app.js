@@ -18,12 +18,20 @@
   const MAP_PRESETS_STORAGE_KEY = 'madang_map_presets_v1';
   const PYEONG_TO_M2 = 3.3058;
   const REPORT_DOC_TYPES = [
+    '매각기일공고문',
     '매각물건명세서',
     '감정평가서',
     '현황조사서',
-    '공고문&첨부파일',
     '등기부등본',
+    '전입세대열람원',
     '건축물대장',
+    '세대평면도',
+  ];
+  const REPORT_TOOL_TYPES = [
+    { key: '예상배당표', label: '예상배당표' },
+    { key: '수익률분석', label: '수익률분석' },
+    { key: '입찰가분석', label: '입찰가분석' },
+    { key: '조회수분석', label: '조회수분석' },
   ];
   const REGION_PRESETS = {
     '수도권': { lat: 37.48, lng: 127.02, zoom: 10 },
@@ -5427,8 +5435,276 @@
 
     const showRawPreview = Boolean(prop.raw_text && String(prop.raw_text).trim())
       && (docType === '매각물건명세서' || docType === '현황조사서');
-    // Raw extracted text preview disabled per user preference (show clean PDF viewer or empty upload box)
-    // For 건축물대장: hide only the inner dropzone (keep parent lightboxDocEmpty visible so lightboxDocRawWrap renders!)
+      const isProTool = REPORT_TOOL_TYPES.some((t) => t.key === docType);
+      if (docType === '전입세대열람원') {
+        el.lightboxDocEmptyTitle.textContent = '전입세대열람원 (주민센터 발급 서류)';
+        el.lightboxDocEmptyDesc.textContent = '전입세대열람원은 이해관계인(입찰자)이 주민센터에서 직접 열람·발급하는 서류입니다. 스캔 PDF를 올리면 OCR로 임차인 전입내역을 자동 분석합니다.';
+      } else if (docType === '세대평면도') {
+        const naverLand = getExternalPortalLinks(prop).naverLand || 'https://new.land.naver.com/';
+        directLinkBtn.href = naverLand;
+        directLinkBtn.textContent = '🏠 네이버 부동산에서 단지·평면도 보기 ↗';
+        directLinkBtn.classList.remove('hidden');
+        el.lightboxDocEmptyTitle.textContent = '세대평면도 (도면 업로드 / 네이버 부동산 연동)';
+        el.lightboxDocEmptyDesc.textContent = '평면도 PDF를 올리거나 아래 버튼으로 네이버 부동산 단지·평면도를 바로 확인하실 수 있습니다.';
+      }
+
+      if (isProTool || docType === '매각기일공고문') {
+        if (el.lightboxDocDropzone) el.lightboxDocDropzone.classList.add('hidden');
+        el.lightboxDocRawTitle.textContent = docType === '매각기일공고문'
+          ? '📜 매각기일공고문 (대법원 공고 요약)'
+          : `📊 ${docType} (실시간 시뮬레이터)`;
+        el.lightboxDocRawText.innerHTML = '<div style="padding:16px;color:#475569;">실제 DB 통계 및 물건 데이터를 불러오는 중...</div>';
+        el.lightboxDocRawWrap.classList.remove('hidden');
+        const targetPid = prop.id;
+        apiFetch(`/api/properties/${targetPid}/analytics`)
+          .then((an) => {
+            if (!state.lightbox.open || state.lightbox.propId !== targetPid || state.lightbox.docType !== docType) return;
+            if (!an || !an.ok) {
+              el.lightboxDocRawText.textContent = '분석 데이터를 불러오지 못했습니다.';
+              return;
+            }
+            const fmtWon = (v) => `${Math.round(Number(v || 0)).toLocaleString('ko-KR')}원`;
+
+            if (docType === '매각기일공고문') {
+              const ns = an.notice_summary || {};
+              el.lightboxDocRawText.innerHTML = `
+                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px;">
+                  <div style="font-size:15px;font-weight:800;color:#0f172a;border-bottom:2px solid #1e3a8a;padding-bottom:8px;margin-bottom:12px;">
+                    매각기일공고문 — ${escapeHtml(ns.case_number || '-')}
+                  </div>
+                  <table style="width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:12px;">
+                    <tr>
+                      <th style="width:20%;background:#f8fafc;border:1px solid #e2e8f0;padding:7px 9px;text-align:left;">관할법원</th>
+                      <td style="width:30%;border:1px solid #e2e8f0;padding:7px 9px;">${escapeHtml(ns.court_name || '-')}</td>
+                      <th style="width:20%;background:#f8fafc;border:1px solid #e2e8f0;padding:7px 9px;text-align:left;">매각기일</th>
+                      <td style="width:30%;border:1px solid #e2e8f0;padding:7px 9px;"><strong>${escapeHtml(ns.sale_date || '-')}</strong></td>
+                    </tr>
+                    <tr>
+                      <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:7px 9px;text-align:left;">감정평가액</th>
+                      <td style="border:1px solid #e2e8f0;padding:7px 9px;">${fmtWon(ns.appraisal_price)}</td>
+                      <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:7px 9px;text-align:left;">최저매각가격</th>
+                      <td style="border:1px solid #e2e8f0;padding:7px 9px;"><strong>${fmtWon(ns.min_price)}</strong> (유찰 ${ns.fail_count || 0}회)</td>
+                    </tr>
+                    <tr>
+                      <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:7px 9px;text-align:left;">입찰보증금 (${ns.deposit_rate || 10}%)</th>
+                      <td style="border:1px solid #e2e8f0;padding:7px 9px;color:#b91c1c;font-weight:700;">${fmtWon(ns.deposit_amount)}</td>
+                      <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:7px 9px;text-align:left;">물건종류</th>
+                      <td style="border:1px solid #e2e8f0;padding:7px 9px;">${escapeHtml(ns.property_type || '-')}</td>
+                    </tr>
+                    <tr>
+                      <th style="background:#f8fafc;border:1px solid #e2e8f0;padding:7px 9px;text-align:left;">소재지</th>
+                      <td colspan="3" style="border:1px solid #e2e8f0;padding:7px 9px;">${escapeHtml(ns.address || '-')}</td>
+                    </tr>
+                  </table>
+                  <div style="font-size:12px;color:#334155;white-space:pre-wrap;background:#f8fafc;padding:10px 12px;border-radius:8px;border:1px solid #e2e8f0;max-height:260px;overflow-y:auto;">${escapeHtml(ns.raw_excerpt || '상세 공고 원문 없음')}</div>
+                </div>
+              `;
+              return;
+            }
+
+            if (docType === '입찰가분석') {
+              const ba = an.bid_analysis || {};
+              const tiers = ba.tiers || [];
+              el.lightboxDocRawText.innerHTML = `
+                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+                    <strong style="font-size:15px;color:#0f172a;">🎯 인근 실제 낙찰가율 기반 3단계 입찰가 분석</strong>
+                    <span style="font-size:11.5px;background:#eff6ff;color:#1d4ed8;padding:3px 9px;border-radius:999px;font-weight:700;">기준: ${escapeHtml(ba.scope || '-')} (${ba.sample_count || 0}건)</span>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:14px;">
+                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
+                      <div style="font-size:11px;color:#64748b;">감정가</div>
+                      <div style="font-size:14px;font-weight:800;color:#0f172a;">${fmtWon(ba.appraisal_price)}</div>
+                    </div>
+                    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;">
+                      <div style="font-size:11px;color:#64748b;">현재 최저가</div>
+                      <div style="font-size:14px;font-weight:800;color:#1d4ed8;">${fmtWon(ba.min_price)}</div>
+                    </div>
+                    <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px;">
+                      <div style="font-size:11px;color:#166534;">인근 평균 / 중위 낙찰가율</div>
+                      <div style="font-size:14px;font-weight:800;color:#047857;">${ba.avg_win_rate || 0}% / ${ba.median_win_rate || 0}%</div>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+                    ${tiers.map((t, idx) => {
+                      const border = idx === 0 ? '#10b981' : (idx === 1 ? '#2563eb' : '#f59e0b');
+                      return `
+                        <div style="border:1.5px solid ${border};border-radius:10px;padding:12px;background:#fff;">
+                          <div style="font-size:12px;font-weight:800;color:${border};margin-bottom:4px;">${escapeHtml(t.label)}</div>
+                          <div style="font-size:16px;font-weight:900;color:#0f172a;">${fmtWon(t.price)}</div>
+                          <div style="font-size:11.5px;color:#475569;margin-top:4px;">감정가 대비 <strong>${t.rate_pct}%</strong> · 보증금 ${fmtWon(t.deposit)}</div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+              return;
+            }
+
+            if (docType === '조회수분석') {
+              const va = an.view_analysis || {};
+              const heatColors = { low: ['#ecfdf5','#047857'], normal: ['#eff6ff','#1d4ed8'], high: ['#fffbeb','#b45309'], hot: ['#fef2f2','#b91c1c'] };
+              const [hbg, hfg] = heatColors[va.heat_level] || heatColors.normal;
+              const maxBar = Math.max(1, va.views || 0, va.peer_avg_views || 0, va.peer_max_views || 1);
+              const myW = Math.min(100, Math.round(((va.views || 0) / maxBar) * 100));
+              const avgW = Math.min(100, Math.round(((va.peer_avg_views || 0) / maxBar) * 100));
+              el.lightboxDocRawText.innerHTML = `
+                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                    <strong style="font-size:15px;color:#0f172a;">👀 조회수 · 입찰 경쟁 과열도 분석</strong>
+                    <span style="background:${hbg};color:${hfg};padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;">${escapeHtml(va.heat_label || '-')}</span>
+                  </div>
+                  <div style="font-size:12.5px;color:#475569;margin-bottom:12px;">비교군: <strong>${escapeHtml(va.peer_scope || '-')}</strong> 진행중 물건 ${Number(va.peer_count || 0).toLocaleString()}건 중 상위 <strong>${Math.max(1, Math.round(100 - (va.percentile || 0)))}%</strong></div>
+                  <div style="display:flex;flex-direction:column;gap:10px;">
+                    <div>
+                      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>이 물건 조회수</span><strong>${va.views || 0}회</strong></div>
+                      <div style="height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;"><div style="width:${Math.max(6, myW)}%;height:100%;background:#2563eb;"></div></div>
+                    </div>
+                    <div>
+                      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>같은 지역·유형 평균 조회수</span><strong>${va.peer_avg_views || 0}회</strong></div>
+                      <div style="height:10px;background:#e2e8f0;border-radius:999px;overflow:hidden;"><div style="width:${Math.max(6, avgW)}%;height:100%;background:#64748b;"></div></div>
+                    </div>
+                  </div>
+                </div>
+              `;
+              return;
+            }
+
+            if (docType === '수익률분석') {
+              const defBid = (an.dividend_seed && an.dividend_seed.default_bid) || prop.min_price || prop.appraisal_price || 100000000;
+              const defSell = Math.round((prop.appraisal_price || defBid * 1.2) * 0.95);
+              const defTax = an.tax_rate_default || 4.6;
+              el.lightboxDocRawText.innerHTML = `
+                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px;">
+                  <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:12px;">💰 실시간 수익률 시뮬레이터 (숫자를 바꾸면 즉시 재계산)</div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-bottom:14px;font-size:12px;">
+                    <label>예상 낙찰가(원)<input id="roiBid" type="number" step="1000000" value="${defBid}" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>예상 매도가(원)<input id="roiSell" type="number" step="1000000" value="${defSell}" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>취득세율(%)<input id="roiTax" type="number" step="0.1" value="${defTax}" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>명도·수리·부대비(원)<input id="roiCost" type="number" step="500000" value="5000000" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>대출비율 LTV(%)<input id="roiLtv" type="number" step="5" value="70" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>대출금리(연 %)<input id="roiRate" type="number" step="0.1" value="4.5" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>예상 월세(원, 선택)<input id="roiRent" type="number" step="100000" value="0" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                  </div>
+                  <div id="roiOutputBox" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;"></div>
+                </div>
+              `;
+              const recalcRoi = () => {
+                const bid = Number(document.getElementById('roiBid')?.value || 0);
+                const sell = Number(document.getElementById('roiSell')?.value || 0);
+                const taxPct = Number(document.getElementById('roiTax')?.value || 0);
+                const extra = Number(document.getElementById('roiCost')?.value || 0);
+                const ltv = Math.max(0, Math.min(90, Number(document.getElementById('roiLtv')?.value || 0)));
+                const rate = Number(document.getElementById('roiRate')?.value || 0);
+                const rent = Number(document.getElementById('roiRent')?.value || 0);
+                const acqTax = Math.round(bid * (taxPct / 100));
+                const loan = Math.round(bid * (ltv / 100));
+                const equity = Math.max(1, bid - loan + acqTax + extra);
+                const totalIn = bid + acqTax + extra;
+                const netProfit = sell - totalIn;
+                const roiPct = ((netProfit / equity) * 100).toFixed(1);
+                const monthlyInt = Math.round((loan * (rate / 100)) / 12);
+                const monthlyNet = rent - monthlyInt;
+                const box = document.getElementById('roiOutputBox');
+                if (!box) return;
+                box.innerHTML = `
+                  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;"><div style="font-size:11px;color:#64748b;">실투자금 (자기자본)</div><div style="font-size:14px;font-weight:800;">${fmtWon(equity)}</div><div style="font-size:11px;color:#64748b;">취득세 ${fmtWon(acqTax)} 포함</div></div>
+                  <div style="background:${netProfit >= 0 ? '#f0fdf4' : '#fef2f2'};border:1px solid ${netProfit >= 0 ? '#86efac' : '#fca5a5'};border-radius:8px;padding:10px;"><div style="font-size:11px;color:#475569;">예상 세전 순수익 (매도)</div><div style="font-size:14px;font-weight:900;color:${netProfit >= 0 ? '#047857' : '#b91c1c'};">${fmtWon(netProfit)}</div><div style="font-size:11px;font-weight:700;">자기자본 수익률 ${roiPct}%</div></div>
+                  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px;"><div style="font-size:11px;color:#1e40af;">월 대출이자 / 월 순현금</div><div style="font-size:14px;font-weight:800;">${fmtWon(monthlyInt)} / <span style="color:${monthlyNet >= 0 ? '#047857' : '#b91c1c'};">${fmtWon(monthlyNet)}</span></div><div style="font-size:11px;color:#475569;">대출금 ${fmtWon(loan)}</div></div>
+                `;
+              };
+              ['roiBid','roiSell','roiTax','roiCost','roiLtv','roiRate','roiRent'].forEach((id) => {
+                const inp = document.getElementById(id);
+                if (inp) inp.addEventListener('input', recalcRoi);
+              });
+              recalcRoi();
+              return;
+            }
+
+            if (docType === '예상배당표') {
+              const seed = an.dividend_seed || {};
+              const defBid = seed.default_bid || prop.min_price || 100000000;
+              const defCost = seed.est_court_cost || 2000000;
+              const claims = Array.isArray(seed.claims) && seed.claims.length
+                ? seed.claims
+                : [{ rank: 1, date: '-', right: '선순위 임차보증금(예시)', holder: '임차인', amount: 0, is_senior_assumed: true }];
+              el.lightboxDocRawText.innerHTML = `
+                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:16px;">
+                  <div style="font-weight:800;font-size:15px;color:#0f172a;margin-bottom:10px;">⚖️ 예상배당표 · 낙찰자 인수 잔액 시뮬레이터</div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:12px;font-size:12px;">
+                    <label>예상 낙찰가(원)<input id="divBid" type="number" step="1000000" value="${defBid}" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>집행비용(원)<input id="divCost" type="number" step="100000" value="${defCost}" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>선순위 인수보증금(원)<input id="divSenior" type="number" step="1000000" value="${claims.filter((c) => c.is_senior_assumed).reduce((a, c) => a + Number(c.amount || 0), 0)}" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                    <label>당해세·체납세금(원)<input id="divTax" type="number" step="100000" value="0" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px;" /></label>
+                  </div>
+                  <div id="divTableBox"></div>
+                </div>
+              `;
+              const recalcDiv = () => {
+                const bid = Number(document.getElementById('divBid')?.value || 0);
+                const cost = Number(document.getElementById('divCost')?.value || 0);
+                const senior = Number(document.getElementById('divSenior')?.value || 0);
+                const tax = Number(document.getElementById('divTax')?.value || 0);
+                let rem = Math.max(0, bid);
+                const rows = [];
+                const alloc = (step, name, req, canAssume) => {
+                  const paid = Math.min(rem, Math.max(0, req));
+                  rem -= paid;
+                  const unpaid = Math.max(0, req - paid);
+                  const assumed = canAssume ? unpaid : 0;
+                  rows.push({ step, name, req, paid, unpaid, assumed });
+                };
+                alloc('1순위', '법원 경매 집행비용', cost, false);
+                alloc('2순위', '당해세 · 조세채권', tax, false);
+                alloc('3순위', '선순위 대항력 임차보증금', senior, true);
+                const totalAssumed = rows.reduce((a, r) => a + r.assumed, 0);
+                const box = document.getElementById('divTableBox');
+                if (!box) return;
+                box.innerHTML = `
+                  <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:10px;">
+                    <thead><tr style="background:#f1f5f9;">
+                      <th style="border:1px solid #e2e8f0;padding:6px;">순위</th>
+                      <th style="border:1px solid #e2e8f0;padding:6px;text-align:left;">권리 항목</th>
+                      <th style="border:1px solid #e2e8f0;padding:6px;text-align:right;">청구액</th>
+                      <th style="border:1px solid #e2e8f0;padding:6px;text-align:right;">예상 배당액</th>
+                      <th style="border:1px solid #e2e8f0;padding:6px;text-align:right;">낙찰자 인수액</th>
+                    </tr></thead>
+                    <tbody>
+                      ${rows.map((r) => `
+                        <tr>
+                          <td style="border:1px solid #e2e8f0;padding:6px;text-align:center;font-weight:700;">${r.step}</td>
+                          <td style="border:1px solid #e2e8f0;padding:6px;">${escapeHtml(r.name)}</td>
+                          <td style="border:1px solid #e2e8f0;padding:6px;text-align:right;">${fmtWon(r.req)}</td>
+                          <td style="border:1px solid #e2e8f0;padding:6px;text-align:right;color:#047857;font-weight:700;">${fmtWon(r.paid)}</td>
+                          <td style="border:1px solid #e2e8f0;padding:6px;text-align:right;color:${r.assumed > 0 ? '#b91c1c' : '#64748b'};font-weight:800;">${fmtWon(r.assumed)}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                  <div style="padding:10px 12px;border-radius:8px;background:${totalAssumed > 0 ? '#fef2f2' : '#f0fdf4'};border:1px solid ${totalAssumed > 0 ? '#fca5a5' : '#86efac'};font-size:12.5px;">
+                    <strong>최종 실질 매입가 (낙찰가 + 인수액):</strong> <strong style="font-size:14px;color:#0f172a;">${fmtWon(bid + totalAssumed)}</strong>
+                    · 배당 후 잉여금(후순위·소유자 배당): <strong>${fmtWon(rem)}</strong>
+                  </div>
+                `;
+              };
+              ['divBid','divCost','divSenior','divTax'].forEach((id) => {
+                const inp = document.getElementById(id);
+                if (inp) inp.addEventListener('input', recalcDiv);
+              });
+              recalcDiv();
+            }
+          })
+          .catch(() => {
+            if (state.lightbox.open && state.lightbox.propId === targetPid && state.lightbox.docType === docType) {
+              el.lightboxDocRawText.textContent = '분석 데이터를 불러오는 중 오류가 발생했습니다.';
+            }
+          });
+        return;
+      }
+
+      // Raw extracted text preview disabled per user preference (show clean PDF viewer or empty upload box)
+      // For 건축물대장: hide only the inner dropzone (keep parent lightboxDocEmpty visible so lightboxDocRawWrap renders!)
     if (docType === '건축물대장' && prop && prop.id) {
       if (el.lightboxDocDropzone) el.lightboxDocDropzone.classList.add('hidden');
       el.lightboxDocRawTitle.textContent = '🏢 국토부 공식 건축물대장 표제부 (실시간 무료 조회)';
@@ -5659,6 +5935,22 @@
       <div class="lb-side-group">
         <div class="lb-side-title">문서</div>
         ${docButtonsHtml}
+      </div>
+
+      <div class="lb-side-group">
+        <div class="lb-side-title">기능</div>
+        ${REPORT_TOOL_TYPES.map((t) => {
+          const isAct = mode === 'doc' && activeDocType === t.key;
+          return `
+            <button type="button" class="lb-side-item ${isAct ? 'active' : ''}" data-lb-action="mode-doc" data-lb-doctype="${escapeHtml(t.key)}" ${isAct ? 'aria-current="true"' : ''}>
+              <span class="lb-side-label-wrap">
+                <span class="lb-side-dot" aria-hidden="true"></span>
+                <span>${escapeHtml(t.label)}</span>
+              </span>
+              <span class="lb-side-arrow">›</span>
+            </button>
+          `;
+        }).join('')}
       </div>
 
       <div class="lb-side-group">
